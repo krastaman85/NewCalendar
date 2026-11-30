@@ -1,4 +1,4 @@
--- ═══════════ 5) modulo_lavoro – Bilanciere, fase 1 (preparata il 30.11.2026) ═══════════
+-- ═══════════ 5) modulo_lavoro – Bilanciere, fase 1 (applicata il 30.11.2026, migrazione «modulo_lavoro») ═══════════
 -- Modulo «Lavoro»: offerte trovate dall'agente e stato delle candidature.
 -- Regole:
 --   • i dati restano nel progetto Supabase privato «diritti-visita» (Zurigo), RLS, un solo proprietario;
@@ -55,6 +55,9 @@ create table if not exists public.job_events (
   new_status  text,
   note        text check (char_length(note) <= 300)
 );
+
+create index if not exists job_events_offer_idx on public.job_events (offer_id);
+create index if not exists job_events_user_idx on public.job_events (user_id);
 
 alter table public.job_offers enable row level security;
 alter table public.job_events enable row level security;
