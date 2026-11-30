@@ -1,22 +1,49 @@
 {
-  "name": "Calendario Diritti di Visita",
-  "short_name": "Diritti Visita",
-  "description": "Segna i giorni di visita e genera automaticamente i moduli mensili ufficiali (Cantone Ticino) in PDF, un modulo per ogni figlio.",
+  "name": "Bilanciere – Figli e Lavoro",
+  "short_name": "Bilanciere",
+  "description": "Segna i giorni con i figli, genera i moduli ufficiali dei diritti di visita (Cantone Ticino) e segue le candidature di lavoro.",
   "start_url": "./",
   "scope": "./",
   "id": "diritti-visita-app",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait",
   "background_color": "#0a0a10",
   "theme_color": "#0a0a10",
   "lang": "it-CH",
-  "categories": ["productivity", "utilities", "lifestyle"],
+  "categories": [
+    "productivity",
+    "utilities",
+    "lifestyle"
+  ],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
     {
@@ -24,14 +51,36 @@
       "short_name": "Genera moduli",
       "description": "Vai direttamente alla generazione dei moduli PDF del mese corrente",
       "url": "./index.html?tab=generate",
-      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "Riepilogo annuale",
       "short_name": "Riepilogo",
       "description": "Vai direttamente al riepilogo annuale",
       "url": "./index.html?tab=summary",
-      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Offerte di lavoro",
+      "short_name": "Lavoro",
+      "description": "Apri le offerte e le candidature",
+      "url": "./index.html?tab=lavoro",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

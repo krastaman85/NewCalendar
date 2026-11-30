@@ -361,6 +361,7 @@
         state.lastSync = new Date().toISOString();
         saveState();
         loadAgentRequests();
+        if (window.Lavoro) window.Lavoro.refresh();
         lastError = "";
         setState(pendingCount() ? "pending" : "ok");
       } catch (e) {
@@ -802,6 +803,8 @@
   window.CloudSync = Object.freeze({
     dayChanged, entriesChanged, notesChanged, settingsChanged,
     syncNow: () => sync(),
+    client: () => (sb && user ? sb : null),
+    userId: () => (user ? user.id : null),
     status: () => ({ state: syncState, pending: pendingCount(), user: user ? user.email : null, lastSync: state.lastSync || null, error: lastError }),
   });
 

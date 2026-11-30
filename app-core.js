@@ -186,6 +186,7 @@ function showTab(name) {
   panel.classList.add("active");
   if (name === "summary") renderYearSummary();
   if (name === "generate") renderGenerateList();
+  if (name === "lavoro" && window.Lavoro) window.Lavoro.refresh();
 }
 document.querySelectorAll(".tab").forEach(t => {
   t.addEventListener("click", () => {

@@ -641,3 +641,34 @@
   .agent-head { font-size: 12px; font-weight: 600; line-height: 1.5; }
   .agent-body { font-size: 11px; color: var(--text-dim); line-height: 1.6; margin-top: 5px; white-space: pre-wrap; word-break: break-word; }
   body.readonly .agent-inbox { display: none !important; }
+
+  /* ═══════════════ LAVORO (Bilanciere) ═══════════════ */
+  .tab { position: relative; }
+  .tab-badge { position: absolute; top: 3px; right: calc(50% - 26px); min-width: 16px; padding: 0 4px; border-radius: 8px;
+    background: var(--accent); color: #fff; font-size: 9.5px; line-height: 16px; text-align: center; }
+  .job-toolbar { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: nowrap; overflow-x: auto; }
+  .job-filter { flex-shrink: 0; }
+  .job-filter { padding: 8px 9px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
+    color: var(--muted); font-family: 'DM Mono', monospace; font-size: 11px; cursor: pointer; }
+  .job-filter.on { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+  .job-filter.job-refresh { margin-left: auto; }
+  .job-list { display: flex; flex-direction: column; gap: 10px; }
+  .job-card { padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); border-left-width: 4px; border-left-color: var(--accent); }
+  .job-card.st-scartata, .job-card.st-rifiutata, .job-card.st-nessuna_risposta { opacity: 0.75; border-left-color: var(--border); }
+  .job-card.st-pronta, .job-card.st-colloquio, .job-card.st-offerta { border-left-color: var(--child-first); }
+  .job-card.st-da_preparare { border-left-color: var(--orange); }
+  .job-head { display: flex; gap: 10px; align-items: flex-start; }
+  .job-score { flex-shrink: 0; width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 700; border: 1px solid var(--border); }
+  .job-score.hi { color: var(--child-first); border-color: var(--child-first); background: var(--child-first-soft); }
+  .job-score.mid { color: var(--orange); border-color: var(--orange); }
+  .job-score.lo, .job-score.na { color: var(--muted); }
+  .job-title { font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+  .job-company { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+  .job-summary, .job-reason { font-size: 11px; color: var(--text-dim); line-height: 1.6; margin-top: 6px; white-space: pre-wrap; word-break: break-word; }
+  .job-missing { font-size: 11px; color: var(--orange); line-height: 1.6; margin-top: 6px; }
+  .job-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+  .job-chip { font-size: 10px; padding: 2px 7px; border-radius: 8px; background: var(--surface3); color: var(--text-dim); }
+  .job-links { display: flex; flex-wrap: wrap; gap: 0 14px; }
+  .job-card .share-actions { margin-top: 10px; }
+  body.readonly .tab[data-tab="lavoro"], body.readonly #panel-lavoro { display: none !important; }

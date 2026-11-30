@@ -198,3 +198,7 @@ revoke execute on function public.get_shared_calendar(uuid) from authenticated;
 --     RLS: lettura proprietario; aggiornamento solo colonne status/answer/answered_at; nessun insert/delete dai client.
 --   public.agent_log: registro degli interventi dell'agente; solo lettura per il proprietario.
 --   L'agente scrive con SQL di amministrazione (attività programmate di Claude), mai su visits/day_notes.
+
+-- ═══════════ 5) modulo_lavoro (Bilanciere, preparata 30.11.2026) ═══════════
+--   Testo completo in supabase/lavoro.sql: job_offers + job_events, RLS proprietario,
+--   update dai client solo su status/decision_reason/sent_on/response/notes, storico da trigger.

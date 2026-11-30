@@ -1,4 +1,6 @@
-# Calendario Diritti di Visita
+# Bilanciere – Figli e Lavoro
+
+(già «Calendario Diritti di Visita»)
 
 App web (PWA) per **segnare i giorni di visita** di ogni figlio e **generare i moduli
 mensili ufficiali** "Richiesta prestazione speciale per diritti di visita"
@@ -35,6 +37,10 @@ lo stesso calendario. Nessuna analisi, nessun tracciamento.
 - **Accessibilità**: giorni con etichette vocali per TalkBack, attivabili da tastiera (Invio, N = nota).
 - **Recupero password** via e-mail.
 - **Navigazione a gesto** (swipe) per cambiare mese; design animato e responsivo.
+
+## Modulo Lavoro (fase 1)
+
+Scheda **Lavoro**: offerte trovate e valutate dall'agente del mattino (tabella `job_offers`), con punteggio di pertinenza 0-100, parole chiave dell'annuncio e requisiti mancanti. Elenchi: *Da valutare*, *In corso*, *Archivio*. Azioni: Candidati, Più tardi, Scarta (con motivo), Segna inviata, Risposta, Colloquio, Offerta, Rifiutata, Nota. L'app non crea né cancella offerte e non invia nulla: l'invio resta di Davide (dd85@bluewin.ch o portale). Ogni cambio di stato è registrato in `job_events`. Schema in `supabase/lavoro.sql`. Collaudo: `python3 tests/collaudo_app_simulato.py` (controlli «Lavoro: …»).
 
 ## Struttura dei file
 
