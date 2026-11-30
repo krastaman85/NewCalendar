@@ -82,6 +82,15 @@ def handler(route):
             for r in store.setdefault("agent", []):
                 if r["id"] == rid: r.update(body)
             return route.fulfill(status=204, headers=CORS)
+    if table == "job_offers":
+        if req.method == "GET": return J(store.setdefault("jobs", []))
+        if req.method == "PATCH":
+            jid = q["id"][0][3:]
+            allowed = {"status", "decision_reason", "sent_on", "response", "notes"}
+            if set(body) - allowed: return J({"message": "colonna non permessa"}, 403)
+            for r in store.setdefault("jobs", []):
+                if r["id"] == jid: r.update(body)
+            return route.fulfill(status=204, headers=CORS)
     if table == "agent_log": return J([{"at": "2026-11-27T19:37:00Z", "routine": "controllo serale", "summary": "Chiesta conferma del 27.11"}])
     return J({"message": "non gestito " + p}, 404)
 
@@ -103,7 +112,7 @@ with sync_playwright() as p:
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.on("console", lambda m: errors.append(m.text) if m.type == "error" and "406" not in m.text else None)
-        pg.on("dialog", lambda d: d.accept())
+        pg.on("dialog", lambda d: d.accept(store.get("prompt_answer", "")) if d.type == "prompt" else d.accept())
         pg.clock.install(time="2026-11-27T10:00:00")
         return ctx, pg
     cell = lambda pg, d: pg.locator("#calGrid .daycell:not(.empty)").nth(d - 1)
@@ -236,6 +245,30 @@ with sync_playwright() as p:
     ck("Visto: richiesta chiusa e riquadro nascosto", store["agent"][1]["status"] == "chiusa" and not A.is_visible("#agentInbox"))
     A.click("[data-action=open-settings]"); A.click("#agentLogBtn"); A.wait_for_timeout(600)
     ck("registro agente visibile", "Chiesta conferma" in A.inner_text("#agentLogList")); A.click("[data-action=close-settings]")
+    # ── modulo Lavoro (Bilanciere) ──
+    store["jobs"] = [
+      {"id": "a1", "created_at": "2026-11-30T06:00:00Z", "company": "Atelier Orologi SA", "title": "Consulente di vendita orologeria", "location": "Lugano", "workload": "80-100", "sector": "lusso", "channel": "email", "url": "https://esempio.ch/a1", "score": 86, "score_reason": "Esperienza diretta in alta orologeria", "keywords": ["consulenza", "SAP"], "missing": [], "summary": "Vendita e servizio dopo vendita.", "status": "nuova", "draft_url": "https://mail.google.com/x", "letter_url": "javascript:alert(1)"},
+      {"id": "a2", "created_at": "2026-11-30T06:01:00Z", "company": "Logistica Prova", "title": "Magazziniere", "location": "Bellinzona", "workload": "100", "sector": "logistica", "channel": "portale", "url": "https://esempio.ch/a2", "score": 40, "keywords": [], "missing": ["patente carrello elevatore"], "status": "nuova"},
+      {"id": "a3", "created_at": "2026-11-10T06:00:00Z", "company": "Negozio Vecchio", "title": "Venditore", "location": "Agno", "workload": "60", "sector": "vendita", "channel": "email", "url": "https://esempio.ch/a3", "score": 60, "keywords": [], "missing": [], "status": "inviata", "sent_on": "2026-11-10"}]
+    A.click(".tab[data-tab=lavoro]"); A.wait_for_timeout(900)
+    if os.environ.get("SCREENSHOT_DIR"):
+        A.set_viewport_size({"width": 400, "height": 1100}); A.wait_for_timeout(300)
+        A.screenshot(path=os.path.join(os.environ["SCREENSHOT_DIR"], "bilanciere_lavoro.png"), full_page=False)
+    ck("Lavoro: scheda visibile e badge 2 nuove", A.is_visible("#panel-lavoro") and A.inner_text("#jobTabBadge") == "2", A.inner_text("#jobTabBadge"))
+    ck("Lavoro: ordinate per punteggio", "Atelier" in A.locator(".job-card").first.inner_text())
+    ck("Lavoro: link non https scartato", A.locator(".job-card").first.locator("a", has_text="Lettera").count() == 0 and A.locator(".job-card").first.locator("a", has_text="Bozza Gmail").count() == 1)
+    ck("Lavoro: requisito mancante evidenziato", "patente carrello" in A.locator(".job-card").nth(1).inner_text())
+    A.locator(".job-card").first.locator("button", has_text="Candidati").click(); A.wait_for_timeout(500)
+    ck("Lavoro: Candidati → da_preparare nel DB", store["jobs"][0]["status"] == "da_preparare", store["jobs"][0]["status"])
+    store["prompt_answer"] = "troppo lontano"
+    A.locator(".job-card").first.locator("button", has_text="Scarta").click(); A.wait_for_timeout(500)
+    ck("Lavoro: Scarta con motivo", store["jobs"][1]["status"] == "scartata" and store["jobs"][1]["decision_reason"] == "troppo lontano", store["jobs"][1])
+    store["prompt_answer"] = ""
+    A.click(".job-filter[data-group=corso]"); A.wait_for_timeout(200)
+    txt = A.inner_text("#jobList")
+    ck("Lavoro: In corso mostra preparazione e invio vecchio con avviso 14 giorni", "prepara CV" in txt and "14 giorni" in txt, txt[:300])
+    A.reload(); A.wait_for_timeout(1500); A.click(".tab[data-tab=lavoro]"); A.wait_for_timeout(600)
+    ck("Lavoro: badge aggiornato a 0 dopo le decisioni", A.is_hidden("#jobTabBadge"))
     ctxF, F = mk(SEED)
     F.clock.install(time="2026-11-29T09:00:00") if False else None
     F.close(); ctxF.close()

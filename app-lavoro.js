@@ -1,0 +1,270 @@
+// ══════════════════════════════════════════════════════════════════════
+// MODULO LAVORO (Bilanciere, fase 1)
+//
+// Mostra le offerte che l'agente del mattino scrive nella tabella
+// public.job_offers e permette a Davide di decidere: Candidati, Più tardi,
+// Scarta, Segna inviata, esiti. L'app non crea né cancella offerte: lo fa
+// solo l'agente con SQL di amministrazione. Nessun dato dei figli qui.
+//
+// Offline: l'ultimo elenco scaricato resta consultabile (localStorage);
+// le decisioni richiedono la rete e l'accesso al cloud.
+// Dipende da: window.CloudSync (app-sync.js), toast() di app-core.js.
+// ══════════════════════════════════════════════════════════════════════
+(() => {
+  "use strict";
+
+  const CACHE_KEY = "bilanciere_lavoro_cache_v1";
+  const COLS = "id,created_at,updated_at,company,title,location,workload,sector,source,url,channel,contact_email,posted_on,start_on,score,score_reason,keywords,missing,summary,status,decision_reason,letter_url,cv_url,draft_url,sent_on,response,notes";
+  const GROUPS = {
+    valutare: { label: "Da valutare", states: ["nuova", "piu_tardi"] },
+    corso: { label: "In corso", states: ["da_preparare", "pronta", "inviata", "risposta", "colloquio"] },
+    archivio: { label: "Archivio", states: ["offerta", "rifiutata", "nessuna_risposta", "scartata"] },
+  };
+  const STATUS_LABEL = {
+    nuova: "Nuova", piu_tardi: "Più tardi", scartata: "Scartata", da_preparare: "Fascicolo in preparazione",
+    pronta: "Pronta da inviare", inviata: "Inviata", risposta: "Risposta ricevuta", colloquio: "Colloquio",
+    offerta: "Offerta ricevuta", rifiutata: "Rifiutata", nessuna_risposta: "Nessuna risposta",
+  };
+  const SECTOR_LABEL = { lusso: "Orologeria e lusso", vendita: "Vendita", servizio_clienti: "Servizio clienti", logistica: "Logistica", altro: "Altro" };
+  const CHANNEL_LABEL = { email: "E-mail", portale: "Portale", agenzia: "Agenzia", spontanea: "Spontanea" };
+
+  const $ = (id) => document.getElementById(id);
+  let group = "valutare";
+  let offers = readCache();
+  let loading = false;
+
+  function readCache() {
+    try { const v = JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); return v && Array.isArray(v.list) ? v.list : []; }
+    catch (_) { return []; }
+  }
+  function writeCache(list) {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: new Date().toISOString(), list })); } catch (_) { /* spazio pieno: si continua */ }
+  }
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function button(label, cls, fn, aria) {
+    const b = el("button", "btn " + (cls || ""), label);
+    b.type = "button";
+    if (aria) b.setAttribute("aria-label", aria);
+    b.addEventListener("click", fn);
+    return b;
+  }
+  function safeUrl(u) { return typeof u === "string" && /^https:\/\//.test(u) ? u : null; }
+  function swiss(d) {
+    if (!d || !/^\d{4}-\d{2}-\d{2}/.test(d)) return "";
+    return `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
+  }
+  function today() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  function daysSince(d) {
+    if (!d) return null;
+    return Math.floor((Date.now() - new Date(d + "T12:00:00").getTime()) / 864e5);
+  }
+  function note(msg) { if (typeof toast === "function") toast(msg); }
+
+  async function refresh() {
+    const sync = window.CloudSync;
+    const sb = sync && sync.client();
+    if (!sb) { render(); return; }
+    if (loading) return;
+    loading = true;
+    try {
+      const { data, error } = await sb.from("job_offers").select(COLS).order("created_at", { ascending: false }).limit(300);
+      if (error) { render(error.message || "Errore"); return; }
+      offers = data || [];
+      writeCache(offers);
+      render();
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function update(o, patch, msg) {
+    const sb = window.CloudSync && window.CloudSync.client();
+    if (!sb) { note("Serve l'accesso al cloud (Impostazioni → Cloud)"); return; }
+    const { error } = await sb.from("job_offers").update(patch).eq("id", o.id);
+    if (error) { note("⚠ Non salvato: " + (error.message || "errore")); return; }
+    Object.assign(o, patch);
+    writeCache(offers);
+    render();
+    if (msg) note(msg);
+  }
+
+  function ask(text, def) {
+    const v = prompt(text, def || "");
+    return v == null ? null : v.trim().slice(0, 300);
+  }
+
+  function actionsFor(o) {
+    const acts = [];
+    switch (o.status) {
+      case "nuova":
+      case "piu_tardi":
+        acts.push(button("✓ Candidati", "primary", () => update(o, { status: "da_preparare", decision_reason: null }, "Il fascicolo arriva al prossimo giro dell'agente"), "Candidati a " + o.title));
+        if (o.status === "nuova") acts.push(button("⏳ Più tardi", "ghost", () => update(o, { status: "piu_tardi" }), "Rimanda " + o.title));
+        acts.push(button("✗ Scarta", "ghost", () => {
+          const r = ask("Perché la scarti? (aiuta l'agente a scegliere meglio)", "");
+          if (r === null) return;
+          update(o, { status: "scartata", decision_reason: r || null }, "Scartata");
+        }, "Scarta " + o.title));
+        break;
+      case "da_preparare":
+        acts.push(button("↩ Annulla", "ghost", () => update(o, { status: "nuova" }), "Annulla la candidatura a " + o.title));
+        break;
+      case "pronta":
+        acts.push(button("📤 Segna inviata", "primary", () => update(o, { status: "inviata", sent_on: today() }, "Segnata come inviata oggi"), "Segna inviata " + o.title));
+        acts.push(button("✗ Non la invio", "ghost", () => {
+          const r = ask("Motivo (facoltativo):", "");
+          if (r === null) return;
+          update(o, { status: "scartata", decision_reason: r || null });
+        }));
+        break;
+      case "inviata":
+        acts.push(button("✉ Risposta", "primary", () => {
+          const r = ask("Cosa hanno risposto? (breve)", "");
+          if (r === null) return;
+          update(o, { status: "risposta", response: r || null });
+        }));
+        acts.push(button("🗓 Colloquio", "", () => {
+          const r = ask("Data e ora del colloquio:", "");
+          if (r === null) return;
+          update(o, { status: "colloquio", response: r || null }, "Colloquio registrato");
+        }));
+        acts.push(button("✗ Rifiutata", "ghost", () => update(o, { status: "rifiutata" })));
+        break;
+      case "risposta":
+      case "colloquio":
+        if (o.status === "risposta") acts.push(button("🗓 Colloquio", "primary", () => {
+          const r = ask("Data e ora del colloquio:", o.response || "");
+          if (r === null) return;
+          update(o, { status: "colloquio", response: r || null });
+        }));
+        acts.push(button("🎉 Offerta", "primary", () => update(o, { status: "offerta" }, "Ottima notizia")));
+        acts.push(button("✗ Rifiutata", "ghost", () => update(o, { status: "rifiutata" })));
+        break;
+      default:
+        if (o.status === "scartata") acts.push(button("↩ Riprendi", "ghost", () => update(o, { status: "nuova", decision_reason: null })));
+    }
+    acts.push(button("✎ Nota", "ghost", () => {
+      const r = ask("Nota personale:", o.notes || "");
+      if (r === null) return;
+      update(o, { notes: r || null }, "Nota salvata");
+    }, "Nota su " + o.title));
+    return acts;
+  }
+
+  function card(o) {
+    const c = el("article", "job-card st-" + o.status);
+    const head = el("div", "job-head");
+    const sc = typeof o.score === "number" ? o.score : null;
+    const badge = el("span", "job-score " + (sc == null ? "na" : sc >= 70 ? "hi" : sc >= 45 ? "mid" : "lo"), sc == null ? "—" : String(sc));
+    badge.title = "Pertinenza stimata dall'agente (0-100)";
+    badge.setAttribute("aria-label", sc == null ? "Pertinenza non valutata" : `Pertinenza ${sc} su 100`);
+    head.appendChild(badge);
+    const t = el("div", "job-titles");
+    t.appendChild(el("div", "job-title", o.title));
+    t.appendChild(el("div", "job-company", [o.company, o.location, o.workload ? (/%$/.test(o.workload) ? o.workload : o.workload + "%") : ""].filter(Boolean).join(" · ")));
+    head.appendChild(t);
+    c.appendChild(head);
+
+    const meta = [STATUS_LABEL[o.status] || o.status];
+    if (o.sector) meta.push(SECTOR_LABEL[o.sector] || o.sector);
+    if (o.channel) meta.push(CHANNEL_LABEL[o.channel] || o.channel);
+    if (o.posted_on) meta.push("pubblicata " + swiss(o.posted_on));
+    if (o.sent_on) {
+      const n = daysSince(o.sent_on);
+      meta.push("inviata " + swiss(o.sent_on) + (n != null && n >= 0 ? ` (${n} g)` : ""));
+    }
+    c.appendChild(el("div", "hist-meta", meta.join(" · ")));
+
+    if (o.summary) c.appendChild(el("div", "job-summary", o.summary));
+    if (o.score_reason) c.appendChild(el("div", "job-reason", "Perché: " + o.score_reason));
+    if (o.keywords && o.keywords.length) {
+      const k = el("div", "job-chips");
+      k.setAttribute("aria-label", "Parole chiave dell'annuncio");
+      o.keywords.slice(0, 12).forEach(w => k.appendChild(el("span", "job-chip", w)));
+      c.appendChild(k);
+    }
+    if (o.missing && o.missing.length) c.appendChild(el("div", "job-missing", "⚠ Da verificare o mancante: " + o.missing.join(", ")));
+    if (o.status === "da_preparare") c.appendChild(el("div", "job-reason", "L'agente prepara CV adattato, lettera e testi al prossimo giro."));
+    if (o.status === "inviata" && daysSince(o.sent_on) >= 14) c.appendChild(el("div", "job-missing", "Nessuna risposta da 14 giorni o più: l'agente propone un sollecito."));
+    if (o.response) c.appendChild(el("div", "job-reason", "Risposta / colloquio: " + o.response));
+    if (o.decision_reason) c.appendChild(el("div", "job-reason", "Motivo: " + o.decision_reason));
+    if (o.notes) c.appendChild(el("div", "job-reason", "Nota: " + o.notes));
+
+    const links = el("div", "job-links");
+    [["Annuncio", o.url], ["Lettera", o.letter_url], ["CV adattato", o.cv_url], ["Bozza Gmail", o.draft_url]].forEach(([lab, u]) => {
+      const s = safeUrl(u);
+      if (!s) return;
+      const a = el("a", "linkbtn", "↗ " + lab);
+      a.href = s; a.target = "_blank"; a.rel = "noopener noreferrer";
+      links.appendChild(a);
+    });
+    if (links.childNodes.length) c.appendChild(links);
+
+    const acts = el("div", "share-actions");
+    actionsFor(o).forEach(b => acts.appendChild(b));
+    c.appendChild(acts);
+    return c;
+  }
+
+  function render(errorText) {
+    const list = $("jobList");
+    if (!list) return;
+    const connected = !!(window.CloudSync && window.CloudSync.client());
+    const counts = {};
+    Object.keys(GROUPS).forEach(g => { counts[g] = offers.filter(o => GROUPS[g].states.includes(o.status)).length; });
+    document.querySelectorAll(".job-filter[data-group]").forEach(b => {
+      const g = b.dataset.group;
+      b.classList.toggle("on", g === group);
+      b.setAttribute("aria-pressed", g === group ? "true" : "false");
+      b.textContent = `${GROUPS[g].label} (${counts[g]})`;
+    });
+    const nuove = offers.filter(o => o.status === "nuova").length;
+    const badge = $("jobTabBadge");
+    if (badge) { badge.textContent = nuove ? String(nuove) : ""; badge.hidden = !nuove; }
+
+    const st = $("jobStatus");
+    if (st) {
+      if (errorText) st.textContent = "⚠ " + errorText;
+      else if (!connected) st.textContent = offers.length ? "Senza cloud: vedi l'ultimo elenco salvato. Per decidere serve l'accesso (Impostazioni → Cloud)." : "Attiva la sincronizzazione (Impostazioni → Cloud) per ricevere le offerte dell'agente.";
+      else st.textContent = "";
+    }
+
+    list.textContent = "";
+    const order = GROUPS[group].states;
+    const shown = offers.filter(o => order.includes(o.status)).sort((a, b) => {
+      const sa = order.indexOf(a.status), sb2 = order.indexOf(b.status);
+      if (sa !== sb2) return sa - sb2;
+      return (b.score ?? -1) - (a.score ?? -1) || (a.created_at < b.created_at ? 1 : -1);
+    });
+    if (!shown.length) {
+      list.appendChild(el("div", "hint", group === "valutare" ? "Nessuna offerta da valutare. L'agente cerca nei giorni feriali alle 06:52." : "Nessuna candidatura in questo elenco."));
+      return;
+    }
+    shown.forEach(o => list.appendChild(card(o)));
+  }
+
+  function init() {
+    document.querySelectorAll(".job-filter[data-group]").forEach(b => b.addEventListener("click", () => { group = b.dataset.group; render(); }));
+    const r = $("jobRefresh");
+    if (r) r.addEventListener("click", () => refresh());
+    render();
+    setTimeout(refresh, 1500);
+    // scorciatoie dell'icona (manifest): ?tab=lavoro | summary | generate
+    try {
+      const t = new URLSearchParams(location.search).get("tab");
+      if (t && /^(calendar|summary|generate|lavoro)$/.test(t) && typeof showTab === "function") showTab(t);
+    } catch (_) { /* nessuna scorciatoia */ }
+  }
+
+  window.Lavoro = Object.freeze({ refresh, render });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
+  else init();
+})();
