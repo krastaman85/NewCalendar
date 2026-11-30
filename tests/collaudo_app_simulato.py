@@ -37,6 +37,17 @@ def handler(route):
         notes = [{"day": d, "note": n} for d, n in sorted(store["notes"].items())]
         return J({"label": "Collaudo", "date_from": None, "date_to": None, "expires_at": "2026-12-31T00:00:00Z",
                   "children": (store["settings"] or {}).get("children", []), "visits": vis, "notes": notes, "generated_at": "2026-11-27T10:00:00Z"})
+    if p.startswith("/storage/v1/object"):
+        objs = store.setdefault("objects", {})
+        if req.method == "POST" and "/object/moduli/" in p:
+            objs[p.split("/object/moduli/", 1)[1]] = req.post_data_buffer; return J({"Key": "moduli/x"})
+        if req.method == "DELETE":
+            for name in (body or {}).get("prefixes", []): objs.pop(name, None)
+            return J([{"name": n} for n in (body or {}).get("prefixes", [])])
+        if req.method == "GET":
+            store["downloads"] = store.get("downloads", 0) + 1
+            png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")
+            return route.fulfill(status=200, headers={**CORS, "content-type": "image/png"}, body=png)
     m = re.match(r"/rest/v1/(\w+)", p); table = m.group(1) if m else ""
     off = int(q.get("offset", ["0"])[0]); lim = int(q.get("limit", ["100000"])[0])
     accept = req.headers.get("accept", "")
@@ -86,10 +97,25 @@ def handler(route):
         if req.method == "GET": return J(store.setdefault("jobs", []))
         if req.method == "PATCH":
             jid = q["id"][0][3:]
-            allowed = {"status", "decision_reason", "sent_on", "response", "notes"}
+            allowed = {"status", "decision_reason", "sent_on", "response", "notes", "want_draft"}
             if set(body) - allowed: return J({"message": "colonna non permessa"}, 403)
             for r in store.setdefault("jobs", []):
                 if r["id"] == jid: r.update(body)
+            return route.fulfill(status=204, headers=CORS)
+    if table == "visit_forms":
+        fl = store.setdefault("forms", [])
+        if req.method == "GET": return J(sorted(fl, key=lambda r: r["month"], reverse=True))
+        if req.method == "POST":
+            for r in (body if isinstance(body, list) else [body]): fl.append({**r, "id": "f%d" % (len(fl) + 1)})
+            return route.fulfill(status=201, headers=CORS)
+        if req.method == "PATCH":
+            if set(body) - {"status", "sent_on", "sent_to", "drive_url", "note"}: return J({"message": "colonna non permessa"}, 403)
+            fid = q["id"][0][3:]
+            for r in fl:
+                if r["id"] == fid: r.update(body)
+            return route.fulfill(status=204, headers=CORS)
+        if req.method == "DELETE":
+            fid = q["id"][0][3:]; store["forms"] = [r for r in fl if r["id"] != fid]
             return route.fulfill(status=204, headers=CORS)
     if table == "agent_log": return J([{"at": "2026-11-27T19:37:00Z", "routine": "controllo serale", "summary": "Chiesta conferma del 27.11"}])
     return J({"message": "non gestito " + p}, 404)
@@ -112,7 +138,7 @@ with sync_playwright() as p:
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.on("console", lambda m: errors.append(m.text) if m.type == "error" and "406" not in m.text else None)
-        pg.on("dialog", lambda d: d.accept(store.get("prompt_answer", "")) if d.type == "prompt" else d.accept())
+        pg.on("dialog", lambda d: d.accept(store.get("prompt_answer", "") or d.default_value) if d.type == "prompt" else d.accept())
         pg.clock.install(time="2026-11-27T10:00:00")
         return ctx, pg
     cell = lambda pg, d: pg.locator("#calGrid .daycell:not(.empty)").nth(d - 1)
@@ -270,6 +296,43 @@ with sync_playwright() as p:
     ck("Lavoro: In corso mostra preparazione e invio vecchio con avviso 14 giorni", "prepara CV" in txt and "14 giorni" in txt, txt[:300])
     A.reload(); A.wait_for_timeout(1500); A.click(".tab[data-tab=lavoro]"); A.wait_for_timeout(600)
     ck("Lavoro: badge aggiornato a 0 dopo le decisioni", A.is_hidden("#jobTabBadge"))
+    # ── bozza Gmail e annunci scaduti ──
+    store["jobs"].append({"id": "a4", "created_at": "2026-11-30T06:02:00Z", "company": "Boutique Prova", "title": "Sales Associate", "location": "Lugano", "workload": "100", "sector": "lusso", "channel": "email", "url": "https://esempio.ch/a4", "score": 75, "keywords": [], "missing": [], "status": "nuova", "want_draft": False})
+    store["jobs"].append({"id": "a5", "created_at": "2026-11-20T06:02:00Z", "company": "Chiusa SA", "title": "Venditrice", "location": "Locarno", "workload": "50", "sector": "vendita", "channel": "email", "url": "https://esempio.ch/a5", "score": 55, "keywords": [], "missing": [], "status": "scaduta", "last_checked": "2026-11-30T05:00:00Z", "check_note": "pagina rimossa (404)"})
+    A.click("#jobRefresh"); A.wait_for_timeout(700); A.click(".job-filter[data-group=valutare]"); A.wait_for_timeout(200)
+    card4 = A.locator(".job-card", has_text="Boutique Prova")
+    card4.locator("button", has_text="Prepara bozza Gmail").click(); A.wait_for_timeout(500)
+    j4 = [j for j in store["jobs"] if j["id"] == "a4"][0]
+    ck("Lavoro: Prepara bozza → want_draft e da_preparare", j4.get("want_draft") is True and j4["status"] == "da_preparare", j4)
+    A.click(".job-filter[data-group=corso]"); A.wait_for_timeout(200)
+    ck("Lavoro: bozza richiesta mostrata", "Bozza Gmail richiesta" in A.locator(".job-card", has_text="Boutique Prova").inner_text())
+    A.click(".job-filter[data-group=archivio]"); A.wait_for_timeout(200)
+    ck("Lavoro: scaduta in Archivio con motivo", "pagina rimossa" in A.inner_text("#jobList") and "Annuncio scaduto" in A.inner_text("#jobList"))
+    # ── archivio moduli controfirmati ──
+    store["forms"] = [
+      {"id": "f1", "month": "2026-11-01", "child": "Kyan Test", "status": "controfirmato", "page": 1, "storage_path": UID + "/2026-11/k.jpg", "filename": "k.jpg", "mime": "image/jpeg", "size_bytes": 250000, "sent_on": None, "sent_to": None, "source": "chat", "drive_url": None, "note": "Da inviare"},
+      {"id": "f2", "month": "2026-10-01", "child": "Meryl Test", "status": "inviato", "page": 1, "storage_path": UID + "/2026-10/m.pdf", "filename": "m.pdf", "mime": "application/pdf", "size_bytes": 300000, "sent_on": "2026-11-02", "sent_to": "ufficiosociale@agno.ch", "source": "bluewin", "drive_url": "https://drive.google.com/file/d/x/view", "note": None}]
+    A.click(".tab[data-tab=generate]"); A.wait_for_timeout(900)
+    at = A.inner_text("#archList")
+    ck("Archivio: mesi e stati visibili", "Novembre 2026" in at and "Ottobre 2026" in at and "da inviare" in at and "Inviato il 02.11.2026" in at, at[:300])
+    ck("Archivio: link Drive https", A.locator("#archList a", has_text="Drive").count() == 1)
+    A.locator(".arch-item", has_text="Kyan").locator("button", has_text="Vedi").click(); A.wait_for_timeout(600)
+    ck("Archivio: Vedi apre l'anteprima", A.is_visible(".arch-viewer img"))
+    A.click(".arch-viewer button"); A.wait_for_timeout(200)
+    with A.expect_download() as dl:
+        A.locator(".arch-item", has_text="Meryl").locator("button", has_text="Scarica").click()
+    ck("Archivio: Scarica con nome leggibile", dl.value.suggested_filename == "Diritti_di_visita_Ottobre_2026_Meryl.pdf", dl.value.suggested_filename)
+    A.locator(".arch-item", has_text="Kyan").locator("button", has_text="Segna inviato").click(); A.wait_for_timeout(700)
+    f1 = [f for f in store["forms"] if f["id"] == "f1"][0]
+    ck("Archivio: Segna inviato salva stato e destinatario", f1["status"] == "inviato" and f1["sent_to"] == "ufficiosociale@agno.ch", f1)
+    A.click(".arch-addbox summary"); A.fill("#archMonth", "2026-09"); A.select_option("#archChild", "Meryl Diasio")
+    A.set_input_files("#archFile", files=[{"name": "settembre.jpg", "mimeType": "image/jpeg", "buffer": b"\xff\xd8\xff\xe0prova"}])
+    A.click("#archAdd"); A.wait_for_timeout(900)
+    nf = [f for f in store["forms"] if f.get("filename") == "settembre.jpg"]
+    ck("Archivio: Aggiungi carica file e riga nel mese giusto", len(nf) == 1 and nf[0]["month"] == "2026-09-01" and any(k.startswith(UID + "/2026-09/") for k in store.get("objects", {})), nf)
+    if os.environ.get("SCREENSHOT_DIR"):
+        A.set_viewport_size({"width": 400, "height": 1400}); A.locator("#archTitle").scroll_into_view_if_needed(); A.wait_for_timeout(300)
+        A.screenshot(path=os.path.join(os.environ["SCREENSHOT_DIR"], "bilanciere_archivio.png"), full_page=False)
     ctxF, F = mk(SEED)
     F.clock.install(time="2026-11-29T09:00:00") if False else None
     F.close(); ctxF.close()

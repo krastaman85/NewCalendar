@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Bilanciere">
 <meta name="description" content="Bilanciere: giorni con i figli, moduli dei diritti di visita e ricerca di lavoro">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; manifest-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://cbsqavoengtdloirtxxz.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; manifest-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://cbsqavoengtdloirtxxz.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
 <meta http-equiv="Permissions-Policy" content="geolocation=(), camera=(), microphone=(), display-capture=(), fullscreen=(self)">
 <meta http-equiv="X-Content-Type-Options" content="nosniff">
 <link rel="manifest" href="manifest.json">
@@ -129,6 +129,26 @@
       </div>
       <div id="genAllActions" class="genactions genall" aria-label="Azioni su tutti i moduli"></div>
       <div class="hint" id="genStatus" aria-live="polite" aria-atomic="true"></div>
+
+      <section class="arch" aria-labelledby="archTitle">
+        <div class="arch-top">
+          <h3 id="archTitle">🗂 Moduli controfirmati</h3>
+          <button class="job-filter job-refresh" type="button" id="archRefresh" aria-label="Aggiorna l'archivio dei moduli">⟳</button>
+        </div>
+        <div class="hint">Gli originali firmati da Sandra e inviati all'USSI o all'ufficio sociale. Restano nel tuo database privato di Zurigo: Vedi, Scarica, Inoltra.</div>
+        <div class="hint" id="archStatus" aria-live="polite"></div>
+        <div id="archList" class="arch-list"></div>
+        <details class="arch-addbox">
+          <summary>➕ Aggiungi un modulo (foto o PDF, anche da Google Drive)</summary>
+          <div class="arch-form">
+            <label>Mese <input type="month" id="archMonth"></label>
+            <label>Figlio <select id="archChild"><option>Kyan Diasio</option><option>Meryl Diasio</option><option>Entrambi</option></select></label>
+            <label>Stato <select id="archState"><option value="controfirmato">Controfirmato, da inviare</option><option value="inviato">Già inviato</option></select></label>
+            <label>File <input type="file" id="archFile" accept="image/*,application/pdf" multiple></label>
+            <button class="btn primary" type="button" id="archAdd">Carica nell'archivio</button>
+          </div>
+        </details>
+      </section>
     </div>
 
     <div class="panel" id="panel-lavoro">
@@ -279,6 +299,7 @@
 <script src="app-extra.js" defer></script>
 <script src="app-sync.js" defer></script>
 <script src="app-lavoro.js" defer></script>
+<script src="app-archivio.js" defer></script>
 <script src="app-bootstrap.js" defer></script>
 </body>
 </html>

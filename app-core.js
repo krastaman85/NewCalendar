@@ -187,6 +187,7 @@ function showTab(name) {
   if (name === "summary") renderYearSummary();
   if (name === "generate") renderGenerateList();
   if (name === "lavoro" && window.Lavoro) window.Lavoro.refresh();
+  if (name === "generate" && window.Archivio) window.Archivio.refresh();
 }
 document.querySelectorAll(".tab").forEach(t => {
   t.addEventListener("click", () => {

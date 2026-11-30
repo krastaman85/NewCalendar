@@ -362,6 +362,7 @@
         saveState();
         loadAgentRequests();
         if (window.Lavoro) window.Lavoro.refresh();
+        if (window.Archivio) window.Archivio.refresh();
         lastError = "";
         setState(pendingCount() ? "pending" : "ok");
       } catch (e) {

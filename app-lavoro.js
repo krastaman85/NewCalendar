@@ -14,16 +14,16 @@
   "use strict";
 
   const CACHE_KEY = "bilanciere_lavoro_cache_v1";
-  const COLS = "id,created_at,updated_at,company,title,location,workload,sector,source,url,channel,contact_email,posted_on,start_on,score,score_reason,keywords,missing,summary,status,decision_reason,letter_url,cv_url,draft_url,portal_text,sent_on,response,notes";
+  const COLS = "id,created_at,updated_at,company,title,location,workload,sector,source,url,channel,contact_email,posted_on,start_on,score,score_reason,keywords,missing,summary,status,decision_reason,letter_url,cv_url,draft_url,portal_text,sent_on,response,notes,last_checked,check_note,want_draft";
   const GROUPS = {
     valutare: { label: "Da valutare", states: ["nuova", "piu_tardi"] },
     corso: { label: "In corso", states: ["da_preparare", "pronta", "inviata", "risposta", "colloquio"] },
-    archivio: { label: "Archivio", states: ["offerta", "rifiutata", "nessuna_risposta", "scartata"] },
+    archivio: { label: "Archivio", states: ["offerta", "rifiutata", "nessuna_risposta", "scartata", "scaduta"] },
   };
   const STATUS_LABEL = {
     nuova: "Nuova", piu_tardi: "Più tardi", scartata: "Scartata", da_preparare: "Fascicolo in preparazione",
     pronta: "Pronta da inviare", inviata: "Inviata", risposta: "Risposta ricevuta", colloquio: "Colloquio",
-    offerta: "Offerta ricevuta", rifiutata: "Rifiutata", nessuna_risposta: "Nessuna risposta",
+    offerta: "Offerta ricevuta", rifiutata: "Rifiutata", nessuna_risposta: "Nessuna risposta", scaduta: "Annuncio scaduto",
   };
   const SECTOR_LABEL = { lusso: "Orologeria e lusso", vendita: "Vendita", servizio_clienti: "Servizio clienti", logistica: "Logistica", altro: "Altro" };
   const CHANNEL_LABEL = { email: "E-mail", portale: "Portale", agenzia: "Agenzia", spontanea: "Spontanea" };
@@ -101,8 +101,21 @@
     return v == null ? null : v.trim().slice(0, 300);
   }
 
+  function draftButton(o) {
+    if (safeUrl(o.draft_url)) return null;
+    if (o.want_draft) return button("⏳ Bozza richiesta", "ghost", () => update(o, { want_draft: false }, "Richiesta di bozza annullata"), "Annulla la richiesta di bozza per " + o.title);
+    return button("📨 Prepara bozza Gmail", "primary", () => {
+      const patch = { want_draft: true };
+      if (o.status === "nuova" || o.status === "piu_tardi") { patch.status = "da_preparare"; patch.decision_reason = null; }
+      update(o, patch, "Richiesta inviata: l'agente prepara lettera, CV e bozza Gmail da dd85 entro il prossimo giro (13:47 o 06:52).");
+    }, "Prepara la candidatura completa in bozza Gmail per " + o.title);
+  }
+
   function actionsFor(o) {
     const acts = [];
+    if (["nuova", "piu_tardi", "da_preparare", "pronta"].includes(o.status) && o.channel !== "portale") {
+      const d = draftButton(o); if (d) acts.push(d);
+    }
     switch (o.status) {
       case "nuova":
       case "piu_tardi":
@@ -149,6 +162,7 @@
         acts.push(button("✗ Rifiutata", "ghost", () => update(o, { status: "rifiutata" })));
         break;
       default:
+        if (o.status === "scaduta") acts.push(button("↩ È ancora aperta", "ghost", () => update(o, { status: "nuova" }), "Riporta tra le offerte da valutare " + o.title));
         if (o.status === "scartata") acts.push(button("↩ Riprendi", "ghost", () => update(o, { status: "nuova", decision_reason: null })));
     }
     acts.push(button("✎ Nota", "ghost", () => {
@@ -192,6 +206,10 @@
       c.appendChild(k);
     }
     if (o.missing && o.missing.length) c.appendChild(el("div", "job-missing", "⚠ Da verificare o mancante: " + o.missing.join(", ")));
+    if (o.status === "scaduta") c.appendChild(el("div", "job-missing", "Annuncio non più disponibile" + (o.check_note ? ": " + o.check_note : "") + "."));
+    else if (o.check_note && o.last_checked) c.appendChild(el("div", "job-missing", "Controllo dell'annuncio: " + o.check_note));
+    if (o.last_checked) c.appendChild(el("div", "hist-meta", "Annuncio verificato il " + swiss(o.last_checked)));
+    if (o.want_draft && !safeUrl(o.draft_url)) c.appendChild(el("div", "job-reason", "Bozza Gmail richiesta: arriva al prossimo giro dell'agente (13:47 o 06:52)."));
     if (o.status === "da_preparare") c.appendChild(el("div", "job-reason", "L'agente prepara CV adattato, lettera e testi al prossimo giro."));
     if (o.status === "inviata" && daysSince(o.sent_on) >= 14) c.appendChild(el("div", "job-missing", "Nessuna risposta da 14 giorni o più: l'agente propone un sollecito."));
     if (o.response) c.appendChild(el("div", "job-reason", "Risposta / colloquio: " + o.response));
