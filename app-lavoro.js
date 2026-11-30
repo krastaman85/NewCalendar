@@ -14,7 +14,7 @@
   "use strict";
 
   const CACHE_KEY = "bilanciere_lavoro_cache_v1";
-  const COLS = "id,created_at,updated_at,company,title,location,workload,sector,source,url,channel,contact_email,posted_on,start_on,score,score_reason,keywords,missing,summary,status,decision_reason,letter_url,cv_url,draft_url,sent_on,response,notes";
+  const COLS = "id,created_at,updated_at,company,title,location,workload,sector,source,url,channel,contact_email,posted_on,start_on,score,score_reason,keywords,missing,summary,status,decision_reason,letter_url,cv_url,draft_url,portal_text,sent_on,response,notes";
   const GROUPS = {
     valutare: { label: "Da valutare", states: ["nuova", "piu_tardi"] },
     corso: { label: "In corso", states: ["da_preparare", "pronta", "inviata", "risposta", "colloquio"] },
@@ -207,6 +207,17 @@
       links.appendChild(a);
     });
     if (links.childNodes.length) c.appendChild(links);
+
+    if (o.portal_text) {
+      const det = el("details", "job-portal");
+      det.appendChild(el("summary", "", "Testi pronti per il portale"));
+      det.appendChild(el("pre", "job-portal-text", o.portal_text));
+      det.appendChild(button("⧉ Copia i testi", "ghost", async () => {
+        try { await navigator.clipboard.writeText(o.portal_text); note("Testi copiati"); }
+        catch (_) { note("Copia non riuscita: seleziona il testo a mano"); }
+      }));
+      c.appendChild(det);
+    }
 
     const acts = el("div", "share-actions");
     actionsFor(o).forEach(b => acts.appendChild(b));

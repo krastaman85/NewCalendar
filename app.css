@@ -671,4 +671,7 @@
   .job-chip { font-size: 10px; padding: 2px 7px; border-radius: 8px; background: var(--surface3); color: var(--text-dim); }
   .job-links { display: flex; flex-wrap: wrap; gap: 0 14px; }
   .job-card .share-actions { margin-top: 10px; }
+  .job-portal { margin-top: 8px; font-size: 11px; }
+  .job-portal summary { cursor: pointer; color: var(--accent); }
+  .job-portal-text { white-space: pre-wrap; word-break: break-word; background: var(--surface2); border-radius: 8px; padding: 8px; margin: 6px 0; font-size: 10.5px; line-height: 1.55; }
   body.readonly .tab[data-tab="lavoro"], body.readonly #panel-lavoro { display: none !important; }

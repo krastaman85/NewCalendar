@@ -249,7 +249,7 @@ with sync_playwright() as p:
     store["jobs"] = [
       {"id": "a1", "created_at": "2026-11-30T06:00:00Z", "company": "Atelier Orologi SA", "title": "Consulente di vendita orologeria", "location": "Lugano", "workload": "80-100", "sector": "lusso", "channel": "email", "url": "https://esempio.ch/a1", "score": 86, "score_reason": "Esperienza diretta in alta orologeria", "keywords": ["consulenza", "SAP"], "missing": [], "summary": "Vendita e servizio dopo vendita.", "status": "nuova", "draft_url": "https://mail.google.com/x", "letter_url": "javascript:alert(1)"},
       {"id": "a2", "created_at": "2026-11-30T06:01:00Z", "company": "Logistica Prova", "title": "Magazziniere", "location": "Bellinzona", "workload": "100", "sector": "logistica", "channel": "portale", "url": "https://esempio.ch/a2", "score": 40, "keywords": [], "missing": ["patente carrello elevatore"], "status": "nuova"},
-      {"id": "a3", "created_at": "2026-11-10T06:00:00Z", "company": "Negozio Vecchio", "title": "Venditore", "location": "Agno", "workload": "60", "sector": "vendita", "channel": "email", "url": "https://esempio.ch/a3", "score": 60, "keywords": [], "missing": [], "status": "inviata", "sent_on": "2026-11-10"}]
+      {"id": "a3", "created_at": "2026-11-10T06:00:00Z", "company": "Negozio Vecchio", "title": "Venditore", "location": "Agno", "workload": "60", "sector": "vendita", "channel": "email", "url": "https://esempio.ch/a3", "score": 60, "keywords": [], "missing": [], "status": "inviata", "sent_on": "2026-11-10", "portal_text": "Esperienza: consulente di vendita 10.2011-03.2023"}]
     A.click(".tab[data-tab=lavoro]"); A.wait_for_timeout(900)
     if os.environ.get("SCREENSHOT_DIR"):
         A.set_viewport_size({"width": 400, "height": 1100}); A.wait_for_timeout(300)
@@ -266,6 +266,7 @@ with sync_playwright() as p:
     store["prompt_answer"] = ""
     A.click(".job-filter[data-group=corso]"); A.wait_for_timeout(200)
     txt = A.inner_text("#jobList")
+    ck("Lavoro: testi per il portale disponibili", A.locator(".job-portal").count() == 1)
     ck("Lavoro: In corso mostra preparazione e invio vecchio con avviso 14 giorni", "prepara CV" in txt and "14 giorni" in txt, txt[:300])
     A.reload(); A.wait_for_timeout(1500); A.click(".tab[data-tab=lavoro]"); A.wait_for_timeout(600)
     ck("Lavoro: badge aggiornato a 0 dopo le decisioni", A.is_hidden("#jobTabBadge"))
