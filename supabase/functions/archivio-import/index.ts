@@ -36,6 +36,15 @@ Deno.serve(async (req) => {
   const { data: k } = await sb.from("import_keys").select("key_hash").eq("key_hash", await sha256(key)).gt("expires_at", new Date().toISOString()).maybeSingle();
   if (!k) return reply(401, { error: "chiave" }, origin);
 
+  // Esportazione (solo con chiave valida): {"action":"download","path":"<user_id>/<AAAA-MM>/<file>"}
+  if ((req.headers.get("content-type") || "").startsWith("application/json")) {
+    const body = await req.json().catch(() => ({}));
+    if (body.action !== "download" || typeof body.path !== "string") return reply(400, { error: "azione" }, origin);
+    const dl = await sb.storage.from("moduli").download(body.path);
+    if (dl.error) return reply(404, { error: "file" }, origin);
+    return new Response(dl.data, { status: 200, headers: { ...cors(origin), "Content-Type": dl.data.type || "application/octet-stream" } });
+  }
+
   const form = await req.formData();
   const file = form.get("file");
   const month = String(form.get("month") || "");
