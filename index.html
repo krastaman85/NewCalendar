@@ -177,24 +177,39 @@
   </footer>
 
   <!-- ═══════════════ MODAL IMPOSTAZIONI ═══════════════ -->
-  <div class="modal-overlay" id="settingsModal">
+  <div class="modal-overlay" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="modal">
-      <div class="modal-handle"></div>
-      <h3>Impostazioni</h3>
-      <div class="field"><label for="setRichiedente">Richiedente (Cognome e nome)</label><input id="setRichiedente" aria-label="Richiedente (Cognome e nome)"></div>
-      <div class="field"><label for="setDomicilio">Domicilio</label><input id="setDomicilio" aria-label="Domicilio"></div>
-      <div class="field"><label for="setFunzionario">Funzionario incaricato</label><input id="setFunzionario" aria-label="Funzionario incaricato"></div>
-      <div class="field"><label>Figli</label>
+      <div class="modal-head">
+        <div class="modal-handle"></div>
+        <h3 id="settingsTitle">Impostazioni</h3>
+        <button class="modal-x" type="button" aria-label="Chiudi impostazioni" data-action="close-settings">✕</button>
+      </div>
+
+      <section class="set-section" aria-labelledby="setDatiTitle">
+        <h4 class="set-title" id="setDatiTitle">📝 Dati per i moduli</h4>
+        <p class="set-sub">Compaiono nei moduli ufficiali dei diritti di visita.</p>
+        <div class="field"><label for="setRichiedente">Richiedente (cognome e nome)</label><input id="setRichiedente" autocomplete="name"></div>
+        <div class="field"><label for="setDomicilio">Domicilio</label><input id="setDomicilio" autocomplete="street-address"></div>
+        <div class="field"><label for="setFunzionario">Funzionario incaricato</label><input id="setFunzionario"></div>
+      </section>
+
+      <section class="set-section" aria-labelledby="setFigliTitle">
+        <h4 class="set-title" id="setFigliTitle">👧👦 Figli</h4>
+        <p class="set-sub">Nome e data di nascita di ciascun figlio.</p>
         <div class="childlist" id="childList"></div>
         <button class="btn ghost full-width" type="button" aria-label="Aggiungi un figlio" data-action="add-child">+ Aggiungi figlio</button>
-      </div>
-      <div class="field"><label>Schema ricorrente concordato</label>
-        <div class="hint sched-hint">Tocca un giorno: vuoto → pernottamento → singolo. Usato da «📋 Applica schema», che completa solo i giorni ancora vuoti.</div>
+      </section>
+
+      <section class="set-section" aria-labelledby="setSchemaTitle">
+        <h4 class="set-title" id="setSchemaTitle">🔁 Schema ricorrente concordato</h4>
+        <p class="set-sub">Tocca un giorno per cambiarlo: vuoto → pernottamento → singolo. Il tasto «📋 Applica schema» del calendario completa solo i giorni ancora vuoti.</p>
+        <div class="sched-legend" aria-hidden="true"><span><span class="sw pern"></span>Pernottamento</span><span><span class="sw sing"></span>Giorno singolo</span><span><span class="sw"></span>Nessuna visita</span></div>
         <div id="scheduleEditor" class="sched-editor"></div>
-        <div class="field sched-ref"><label for="scheduleRef">Una settimana A inizia il (lunedì)</label><input id="scheduleRef" type="date"></div>
-      </div>
-      <div class="btnrow">
-        <button class="btn primary" type="button" aria-label="Salva impostazioni" data-action="save-settings">Salva</button>
+        <div class="field sched-ref"><label for="scheduleRef">Una «settimana A» inizia il (lunedì)</label><input id="scheduleRef" type="date"></div>
+      </section>
+
+      <div class="btnrow set-save">
+        <button class="btn primary" type="button" aria-label="Salva impostazioni" data-action="save-settings">💾 Salva</button>
         <button class="btn ghost" type="button" aria-label="Chiudi impostazioni" data-action="close-settings">Chiudi</button>
       </div>
 
