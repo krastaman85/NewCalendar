@@ -97,7 +97,7 @@ def handler(route):
         if req.method == "GET": return J(store.setdefault("jobs", []))
         if req.method == "PATCH":
             jid = q["id"][0][3:]
-            allowed = {"status", "decision_reason", "sent_on", "response", "notes", "want_draft"}
+            allowed = {"status", "decision_reason", "sent_on", "response", "notes", "want_draft", "want_send", "want_send_at"}
             if set(body) - allowed: return J({"message": "colonna non permessa"}, 403)
             for r in store.setdefault("jobs", []):
                 if r["id"] == jid: r.update(body)
@@ -306,6 +306,16 @@ with sync_playwright() as p:
     ck("Lavoro: Prepara bozza → want_draft e da_preparare", j4.get("want_draft") is True and j4["status"] == "da_preparare", j4)
     A.click(".job-filter[data-group=corso]"); A.wait_for_timeout(200)
     ck("Lavoro: bozza richiesta mostrata", "Bozza Gmail richiesta" in A.locator(".job-card", has_text="Boutique Prova").inner_text())
+    # ── ok all'invio dall'app ──
+    store["jobs"].append({"id": "a6", "created_at": "2026-12-03T06:02:00Z", "company": "Portale Prova", "title": "Front Office", "location": "Mezzovico", "workload": "100", "sector": "servizio_clienti", "channel": "portale", "url": "https://esempio.ch/a6", "score": 60, "keywords": [], "missing": [], "status": "pronta", "want_send": False})
+    A.click("#jobRefresh"); A.wait_for_timeout(700); A.click(".job-filter[data-group=corso]"); A.wait_for_timeout(200)
+    A.once("dialog", lambda d: d.accept())
+    A.locator(".job-card", has_text="Portale Prova").locator("button", has_text="Invia tu").click(); A.wait_for_timeout(500)
+    j6 = [j for j in store["jobs"] if j["id"] == "a6"][0]
+    ck("Lavoro: Invia tu → want_send con data, stato invariato", j6.get("want_send") is True and bool(j6.get("want_send_at")) and j6["status"] == "pronta", j6)
+    ck("Lavoro: invio autorizzato mostrato", "Invio autorizzato" in A.locator(".job-card", has_text="Portale Prova").inner_text())
+    A.locator(".job-card", has_text="Portale Prova").locator("button", has_text="Annulla").click(); A.wait_for_timeout(500)
+    ck("Lavoro: annulla invio → want_send false", j6.get("want_send") is False, j6)
     A.click(".job-filter[data-group=archivio]"); A.wait_for_timeout(200)
     ck("Lavoro: scaduta in Archivio con motivo", "pagina rimossa" in A.inner_text("#jobList") and "Annuncio scaduto" in A.inner_text("#jobList"))
     # ── archivio moduli controfirmati ──

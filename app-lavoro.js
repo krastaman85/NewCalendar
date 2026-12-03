@@ -14,7 +14,7 @@
   "use strict";
 
   const CACHE_KEY = "bilanciere_lavoro_cache_v1";
-  const COLS = "id,created_at,updated_at,company,title,location,workload,sector,source,url,channel,contact_email,posted_on,start_on,score,score_reason,keywords,missing,summary,status,decision_reason,letter_url,cv_url,draft_url,portal_text,sent_on,response,notes,last_checked,check_note,want_draft";
+  const COLS = "id,created_at,updated_at,company,title,location,workload,sector,source,url,channel,contact_email,posted_on,start_on,score,score_reason,keywords,missing,summary,status,decision_reason,letter_url,cv_url,draft_url,portal_text,sent_on,response,notes,last_checked,check_note,want_draft,want_send,want_send_at";
   const GROUPS = {
     valutare: { label: "Da valutare", states: ["nuova", "piu_tardi"] },
     corso: { label: "In corso", states: ["da_preparare", "pronta", "inviata", "risposta", "colloquio"] },
@@ -131,6 +131,11 @@
         acts.push(button("↩ Annulla", "ghost", () => update(o, { status: "nuova" }), "Annulla la candidatura a " + o.title));
         break;
       case "pronta":
+        if (o.want_send) acts.push(button("⏳ Invio richiesto · Annulla", "ghost", () => update(o, { want_send: false, want_send_at: null }, "Richiesta di invio annullata"), "Annulla la richiesta di invio per " + o.title));
+        else acts.push(button("🚀 Invia tu", "primary", () => {
+          if (!confirm("Confermi l'invio della candidatura a " + o.company + " (" + o.title + ")?\nL'agente la invia sul portale con lettera firmata, CV e diploma AFC alla prossima esecuzione sul PC (06:52 o 13:47). Password, captcha e condizioni d'uso restano a te.")) return;
+          update(o, { want_send: true, want_send_at: new Date().toISOString() }, "Ok registrato: l'agente la invia alla prossima esecuzione sul PC.");
+        }, "Autorizza l'agente a inviare la candidatura a " + o.title));
         acts.push(button("📤 Segna inviata", "primary", () => update(o, { status: "inviata", sent_on: today() }, "Segnata come inviata oggi"), "Segna inviata " + o.title));
         acts.push(button("✗ Non la invio", "ghost", () => {
           const r = ask("Motivo (facoltativo):", "");
@@ -210,6 +215,7 @@
     else if (o.check_note && o.last_checked) c.appendChild(el("div", "job-missing", "Controllo dell'annuncio: " + o.check_note));
     if (o.last_checked) c.appendChild(el("div", "hist-meta", "Annuncio verificato il " + swiss(o.last_checked)));
     if (o.want_draft && !safeUrl(o.draft_url)) c.appendChild(el("div", "job-reason", "Bozza Gmail richiesta: arriva al prossimo giro dell'agente (13:47 o 06:52)."));
+    if (o.want_send && o.status === "pronta") c.appendChild(el("div", "job-reason", "Invio autorizzato" + (o.want_send_at ? " il " + swiss(o.want_send_at) : "") + ": l'agente la invia alla prossima esecuzione sul PC (06:52 o 13:47)."));
     if (o.status === "da_preparare") c.appendChild(el("div", "job-reason", "L'agente prepara CV adattato, lettera e testi al prossimo giro."));
     if (o.status === "inviata" && daysSince(o.sent_on) >= 14) c.appendChild(el("div", "job-missing", "Nessuna risposta da 14 giorni o più: l'agente propone un sollecito."));
     if (o.response) c.appendChild(el("div", "job-reason", "Risposta / colloquio: " + o.response));

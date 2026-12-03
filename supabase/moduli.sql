@@ -70,3 +70,8 @@ alter table public.job_offers add column if not exists last_checked timestamptz;
 alter table public.job_offers add column if not exists check_note text;
 alter table public.job_offers add column if not exists want_draft boolean not null default false;
 grant update (want_draft) on public.job_offers to authenticated;
+
+-- Ok all'invio dall'app (03.12.2026): l'agente invia la candidatura sul portale alla prossima esecuzione sul PC
+alter table public.job_offers add column if not exists want_send boolean not null default false;
+alter table public.job_offers add column if not exists want_send_at timestamptz;
+grant update (want_send, want_send_at) on public.job_offers to authenticated;
