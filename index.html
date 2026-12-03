@@ -153,11 +153,25 @@
 
     <div class="panel" id="panel-lavoro">
       <div class="job-toolbar" role="group" aria-label="Elenchi delle offerte">
-        <button class="job-filter on" type="button" data-group="valutare" aria-pressed="true">Da valutare</button>
-        <button class="job-filter" type="button" data-group="corso" aria-pressed="false">In corso</button>
+        <button class="job-filter on" type="button" data-group="fare" aria-pressed="true">Da fare</button>
+        <button class="job-filter" type="button" data-group="attesa" aria-pressed="false">In attesa</button>
+        <button class="job-filter" type="button" data-group="esiti" aria-pressed="false">Esiti</button>
         <button class="job-filter" type="button" data-group="archivio" aria-pressed="false">Archivio</button>
         <button class="job-filter job-refresh" type="button" id="jobRefresh" aria-label="Aggiorna le offerte">⟳</button>
       </div>
+      <div class="job-summary-bar" id="jobSummary" role="group" aria-label="Situazione delle candidature"></div>
+      <details class="job-legend">
+        <summary>Che cosa significano i colori</summary>
+        <ul>
+          <li><span class="job-dot tone-tuo"></span><b>Giallo – tocca a te:</b> fascicolo pronto. Premi «🚀 Invia tu» o invia la bozza Gmail.</li>
+          <li><span class="job-dot tone-valuta"></span><b>Azzurro – da valutare o in preparazione:</b> scegli «Candidati» o «Scarta»; dopo la scelta l'agente prepara lettera e testi.</li>
+          <li><span class="job-dot tone-agente"></span><b>Viola – affidata all'agente:</b> hai dato l'ok, la invia alla prossima esecuzione sul PC (06:52 o 13:47).</li>
+          <li><span class="job-dot tone-attesa"></span><b>Blu – inviata:</b> in attesa di risposta; dopo 14 giorni l'agente propone un sollecito.</li>
+          <li><span class="job-dot tone-esito"></span><b>Verde – risposta, colloquio o offerta:</b> da leggere e decidere.</li>
+          <li><span class="job-dot tone-chiusa"></span><b>Grigio – chiusa:</b> rifiutata, senza risposta, scartata o scaduta.</li>
+        </ul>
+        <p>Gli stessi elenchi e colori sono nel registro Google Sheets (schede Cruscotto, ① Da fare, ② In attesa di risposta, ③ Esiti).</p>
+      </details>
       <div class="hint" id="jobStatus" aria-live="polite"></div>
       <div id="jobList" class="job-list"></div>
       <div class="hint section-spacer">L'agente cerca e valuta le offerte nei giorni feriali; tu scegli. L'invio resta sempre tuo, da dd85@bluewin.ch o dal portale. Nessun dato dei figli entra in questa sezione.</div>

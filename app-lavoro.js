@@ -15,11 +15,24 @@
 
   const CACHE_KEY = "bilanciere_lavoro_cache_v1";
   const COLS = "id,created_at,updated_at,company,title,location,workload,sector,source,url,channel,contact_email,posted_on,start_on,score,score_reason,keywords,missing,summary,status,decision_reason,letter_url,cv_url,draft_url,portal_text,sent_on,response,notes,last_checked,check_note,want_draft,want_send,want_send_at";
+  // Stessa logica del registro Google Sheets (03.12.2026):
+  // ① Da fare · ② In attesa di risposta · ③ Esiti · Archivio.
+  // L'ordine degli stati in ogni elenco è anche l'ordine delle schede.
   const GROUPS = {
-    valutare: { label: "Da valutare", states: ["nuova", "piu_tardi"] },
-    corso: { label: "In corso", states: ["da_preparare", "pronta", "inviata", "risposta", "colloquio"] },
-    archivio: { label: "Archivio", states: ["offerta", "rifiutata", "nessuna_risposta", "scartata", "scaduta"] },
+    fare: { label: "Da fare", states: ["pronta", "nuova", "piu_tardi", "da_preparare"] },
+    attesa: { label: "In attesa", states: ["inviata"] },
+    esiti: { label: "Esiti", states: ["offerta", "colloquio", "risposta", "rifiutata", "nessuna_risposta"] },
+    archivio: { label: "Archivio", states: ["scartata", "scaduta"] },
   };
+  // Colori come nel registro: giallo = tocca a te, azzurro = da valutare o in
+  // preparazione, verde = risposta/colloquio/offerta, grigio = chiusa.
+  function tone(o) {
+    if (o.status === "pronta") return o.want_send ? "agente" : "tuo";
+    if (["nuova", "piu_tardi", "da_preparare"].includes(o.status)) return "valuta";
+    if (o.status === "inviata") return "attesa";
+    if (["risposta", "colloquio", "offerta"].includes(o.status)) return "esito";
+    return "chiusa";
+  }
   const STATUS_LABEL = {
     nuova: "Nuova", piu_tardi: "Più tardi", scartata: "Scartata", da_preparare: "Fascicolo in preparazione",
     pronta: "Pronta da inviare", inviata: "Inviata", risposta: "Risposta ricevuta", colloquio: "Colloquio",
@@ -29,7 +42,7 @@
   const CHANNEL_LABEL = { email: "E-mail", portale: "Portale", agenzia: "Agenzia", spontanea: "Spontanea" };
 
   const $ = (id) => document.getElementById(id);
-  let group = "valutare";
+  let group = "fare";
   let offers = readCache();
   let loading = false;
 
@@ -179,7 +192,9 @@
   }
 
   function card(o) {
-    const c = el("article", "job-card st-" + o.status);
+    const c = el("article", "job-card st-" + o.status + " tone-" + tone(o));
+    const pill = el("div", "job-pill tone-" + tone(o), (tone(o) === "tuo" ? "Tocca a te · " : tone(o) === "agente" ? "Invio affidato all'agente · " : "") + (STATUS_LABEL[o.status] || o.status));
+    c.appendChild(pill);
     const head = el("div", "job-head");
     const sc = typeof o.score === "number" ? o.score : null;
     const badge = el("span", "job-score " + (sc == null ? "na" : sc >= 70 ? "hi" : sc >= 45 ? "mid" : "lo"), sc == null ? "—" : String(sc));
@@ -192,7 +207,7 @@
     head.appendChild(t);
     c.appendChild(head);
 
-    const meta = [STATUS_LABEL[o.status] || o.status];
+    const meta = [];
     if (o.sector) meta.push(SECTOR_LABEL[o.sector] || o.sector);
     if (o.channel) meta.push(CHANNEL_LABEL[o.channel] || o.channel);
     if (o.posted_on) meta.push("pubblicata " + swiss(o.posted_on));
@@ -200,7 +215,7 @@
       const n = daysSince(o.sent_on);
       meta.push("inviata " + swiss(o.sent_on) + (n != null && n >= 0 ? ` (${n} g)` : ""));
     }
-    c.appendChild(el("div", "hist-meta", meta.join(" · ")));
+    if (meta.length) c.appendChild(el("div", "hist-meta", meta.join(" · ")));
 
     if (o.summary) c.appendChild(el("div", "job-summary", o.summary));
     if (o.score_reason) c.appendChild(el("div", "job-reason", "Perché: " + o.score_reason));
@@ -261,9 +276,27 @@
       b.setAttribute("aria-pressed", g === group ? "true" : "false");
       b.textContent = `${GROUPS[g].label} (${counts[g]})`;
     });
-    const nuove = offers.filter(o => o.status === "nuova").length;
+    const n = (fn) => offers.filter(fn).length;
+    const tuo = n(o => o.status === "pronta" && !o.want_send);
+    const valuta = n(o => o.status === "nuova" || o.status === "piu_tardi");
+    const attesa = n(o => o.status === "inviata");
+    const esiti = n(o => ["risposta", "colloquio", "offerta"].includes(o.status));
+    const nuove = n(o => o.status === "nuova") + tuo;
     const badge = $("jobTabBadge");
     if (badge) { badge.textContent = nuove ? String(nuove) : ""; badge.hidden = !nuove; }
+    const sum = $("jobSummary");
+    if (sum) {
+      sum.textContent = "";
+      [["tuo", "Tocca a te", tuo, "fare"], ["valuta", "Da valutare", valuta, "fare"], ["attesa", "In attesa", attesa, "attesa"], ["esito", "Risposte e colloqui", esiti, "esiti"]].forEach(([t, lab, v, g]) => {
+        const b = el("button", "job-stat tone-" + t);
+        b.type = "button";
+        b.setAttribute("aria-label", `${lab}: ${v}. Apri l'elenco`);
+        b.appendChild(el("span", "v", String(v)));
+        b.appendChild(el("span", "l", lab));
+        b.addEventListener("click", () => { group = g; render(); });
+        sum.appendChild(b);
+      });
+    }
 
     const st = $("jobStatus");
     if (st) {
@@ -277,10 +310,20 @@
     const shown = offers.filter(o => order.includes(o.status)).sort((a, b) => {
       const sa = order.indexOf(a.status), sb2 = order.indexOf(b.status);
       if (sa !== sb2) return sa - sb2;
+      // In attesa: le più vecchie in alto (sono quelle da sollecitare)
+      if (group === "attesa") return (a.sent_on || "") < (b.sent_on || "") ? -1 : (a.sent_on || "") > (b.sent_on || "") ? 1 : 0;
+      // pronte senza ok prima di quelle già affidate all'agente
+      if (a.status === "pronta" && !!a.want_send !== !!b.want_send) return a.want_send ? 1 : -1;
       return (b.score ?? -1) - (a.score ?? -1) || (a.created_at < b.created_at ? 1 : -1);
     });
     if (!shown.length) {
-      list.appendChild(el("div", "hint", group === "valutare" ? "Nessuna offerta da valutare. L'agente cerca nei giorni feriali alle 06:52." : "Nessuna candidatura in questo elenco."));
+      const empty = {
+        fare: "Niente da fare adesso. L'agente cerca nei giorni feriali alle 06:52 e prepara i fascicoli alle 13:47.",
+        attesa: "Nessuna candidatura in attesa di risposta.",
+        esiti: "Ancora nessuna risposta, colloquio o rifiuto.",
+        archivio: "Archivio vuoto.",
+      };
+      list.appendChild(el("div", "hint", empty[group] || "Nessuna candidatura in questo elenco."));
       return;
     }
     shown.forEach(o => list.appendChild(card(o)));

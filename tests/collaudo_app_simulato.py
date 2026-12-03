@@ -290,25 +290,31 @@ with sync_playwright() as p:
     A.locator(".job-card").first.locator("button", has_text="Scarta").click(); A.wait_for_timeout(500)
     ck("Lavoro: Scarta con motivo", store["jobs"][1]["status"] == "scartata" and store["jobs"][1]["decision_reason"] == "troppo lontano", store["jobs"][1])
     store["prompt_answer"] = ""
-    A.click(".job-filter[data-group=corso]"); A.wait_for_timeout(200)
+    ck("Lavoro: Da fare mostra il fascicolo in preparazione", "prepara CV" in A.inner_text("#jobList"))
+    A.click(".job-filter[data-group=attesa]"); A.wait_for_timeout(200)
     txt = A.inner_text("#jobList")
     ck("Lavoro: testi per il portale disponibili", A.locator(".job-portal").count() == 1)
-    ck("Lavoro: In corso mostra preparazione e invio vecchio con avviso 14 giorni", "prepara CV" in txt and "14 giorni" in txt, txt[:300])
+    ck("Lavoro: In attesa mostra l'invio vecchio con avviso 14 giorni", "14 giorni" in txt and "Negozio Vecchio" in txt, txt[:300])
+    ck("Lavoro: riepilogo In attesa = 1", "1" in A.locator(".job-stat.tone-attesa").inner_text())
     A.reload(); A.wait_for_timeout(1500); A.click(".tab[data-tab=lavoro]"); A.wait_for_timeout(600)
     ck("Lavoro: badge aggiornato a 0 dopo le decisioni", A.is_hidden("#jobTabBadge"))
     # ── bozza Gmail e annunci scaduti ──
     store["jobs"].append({"id": "a4", "created_at": "2026-11-30T06:02:00Z", "company": "Boutique Prova", "title": "Sales Associate", "location": "Lugano", "workload": "100", "sector": "lusso", "channel": "email", "url": "https://esempio.ch/a4", "score": 75, "keywords": [], "missing": [], "status": "nuova", "want_draft": False})
     store["jobs"].append({"id": "a5", "created_at": "2026-11-20T06:02:00Z", "company": "Chiusa SA", "title": "Venditrice", "location": "Locarno", "workload": "50", "sector": "vendita", "channel": "email", "url": "https://esempio.ch/a5", "score": 55, "keywords": [], "missing": [], "status": "scaduta", "last_checked": "2026-11-30T05:00:00Z", "check_note": "pagina rimossa (404)"})
-    A.click("#jobRefresh"); A.wait_for_timeout(700); A.click(".job-filter[data-group=valutare]"); A.wait_for_timeout(200)
+    A.click("#jobRefresh"); A.wait_for_timeout(700); A.click(".job-filter[data-group=fare]"); A.wait_for_timeout(200)
     card4 = A.locator(".job-card", has_text="Boutique Prova")
     card4.locator("button", has_text="Prepara bozza Gmail").click(); A.wait_for_timeout(500)
     j4 = [j for j in store["jobs"] if j["id"] == "a4"][0]
     ck("Lavoro: Prepara bozza → want_draft e da_preparare", j4.get("want_draft") is True and j4["status"] == "da_preparare", j4)
-    A.click(".job-filter[data-group=corso]"); A.wait_for_timeout(200)
     ck("Lavoro: bozza richiesta mostrata", "Bozza Gmail richiesta" in A.locator(".job-card", has_text="Boutique Prova").inner_text())
     # ── ok all'invio dall'app ──
     store["jobs"].append({"id": "a6", "created_at": "2026-12-03T06:02:00Z", "company": "Portale Prova", "title": "Front Office", "location": "Mezzovico", "workload": "100", "sector": "servizio_clienti", "channel": "portale", "url": "https://esempio.ch/a6", "score": 60, "keywords": [], "missing": [], "status": "pronta", "want_send": False})
-    A.click("#jobRefresh"); A.wait_for_timeout(700); A.click(".job-filter[data-group=corso]"); A.wait_for_timeout(200)
+    A.click("#jobRefresh"); A.wait_for_timeout(700); A.click(".job-filter[data-group=fare]"); A.wait_for_timeout(200)
+    c6 = A.locator(".job-card", has_text="Portale Prova")
+    ck("Lavoro: pronta in giallo «Tocca a te» e in cima", "tone-tuo" in (c6.get_attribute("class") or "") and "Tocca a te" in c6.inner_text() and "Portale Prova" in A.locator(".job-card").first.inner_text())
+    ck("Lavoro: riepilogo Tocca a te = 1", A.locator(".job-stat.tone-tuo .v").inner_text() == "1")
+    if os.environ.get("SCREENSHOT_DIR"):
+        A.screenshot(path=os.path.join(os.environ["SCREENSHOT_DIR"], "bilanciere_lavoro_pronta.png"), full_page=False)
     A.once("dialog", lambda d: d.accept())
     A.locator(".job-card", has_text="Portale Prova").locator("button", has_text="Invia tu").click(); A.wait_for_timeout(500)
     j6 = [j for j in store["jobs"] if j["id"] == "a6"][0]
@@ -316,6 +322,10 @@ with sync_playwright() as p:
     ck("Lavoro: invio autorizzato mostrato", "Invio autorizzato" in A.locator(".job-card", has_text="Portale Prova").inner_text())
     A.locator(".job-card", has_text="Portale Prova").locator("button", has_text="Annulla").click(); A.wait_for_timeout(500)
     ck("Lavoro: annulla invio → want_send false", j6.get("want_send") is False, j6)
+    store["jobs"].append({"id": "a7", "created_at": "2026-12-01T06:02:00Z", "company": "Offerta Prova SA", "title": "Client Advisor", "location": "Lugano", "workload": "100", "sector": "lusso", "channel": "portale", "url": "https://esempio.ch/a7", "score": 80, "keywords": [], "missing": [], "status": "offerta", "sent_on": "2026-12-01"})
+    A.click("#jobRefresh"); A.wait_for_timeout(700)
+    A.click(".job-stat.tone-esito"); A.wait_for_timeout(200)
+    ck("Lavoro: offerta ricevuta in Esiti (non in Archivio), in verde", "Offerta Prova" in A.inner_text("#jobList") and "tone-esito" in (A.locator(".job-card", has_text="Offerta Prova").get_attribute("class") or ""))
     A.click(".job-filter[data-group=archivio]"); A.wait_for_timeout(200)
     ck("Lavoro: scaduta in Archivio con motivo", "pagina rimossa" in A.inner_text("#jobList") and "Annuncio scaduto" in A.inner_text("#jobList"))
     # ── archivio moduli controfirmati ──

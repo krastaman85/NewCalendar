@@ -40,7 +40,7 @@ lo stesso calendario. Nessuna analisi, nessun tracciamento.
 
 ## Modulo Lavoro (fase 1)
 
-Scheda **Lavoro**: offerte trovate e valutate dall'agente del mattino (tabella `job_offers`), con punteggio di pertinenza 0-100, parole chiave dell'annuncio e requisiti mancanti. Elenchi: *Da valutare*, *In corso*, *Archivio*. Azioni: Candidati, Più tardi, Scarta (con motivo), Segna inviata, Risposta, Colloquio, Offerta, Rifiutata, Nota. L'app non crea né cancella offerte e non invia nulla: l'invio resta di Davide (dd85@bluewin.ch o portale). Ogni cambio di stato è registrato in `job_events`. Schema in `supabase/lavoro.sql`. Collaudo: `python3 tests/collaudo_app_simulato.py` (controlli «Lavoro: …»).
+Scheda **Lavoro**: offerte trovate e valutate dall'agente del mattino (tabella `job_offers`), con punteggio di pertinenza 0-100, parole chiave dell'annuncio e requisiti mancanti. Elenchi (stessa logica del registro Google Sheets, dal 03.12.2026): *Da fare*, *In attesa*, *Esiti*, *Archivio*, con riepilogo a quattro contatori (Tocca a te, Da valutare, In attesa, Risposte e colloqui) e colori uguali al registro; legenda nella scheda. Azioni: Candidati, Più tardi, Scarta (con motivo), Segna inviata, Risposta, Colloquio, Offerta, Rifiutata, Nota. L'app non crea né cancella offerte e non invia nulla: l'invio resta di Davide (dd85@bluewin.ch o portale), oppure lo esegue l'agente sul portale dopo il suo ok con «🚀 Invia tu». Ogni cambio di stato è registrato in `job_events`. Schema in `supabase/lavoro.sql`. Collaudo: `python3 tests/collaudo_app_simulato.py` (controlli «Lavoro: …»).
 
 ## Struttura dei file
 

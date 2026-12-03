@@ -846,7 +846,45 @@ body { font-size: 15px; line-height: 1.5; font-feature-settings: "tnum" 1; }
 .job-chip { font-size: 12px; padding: 3px 9px; }
 .job-portal { font-size: 13px; }
 .job-portal-text { font-size: 13px; line-height: 1.5; }
+
+/* Lavoro: stessi colori del registro (03.12.2026) */
+:root { --tone-tuo: #f5c542; --tone-valuta: #5fb4ff; --tone-agente: #b388ff; --tone-attesa: #3b82f6; --tone-esito: #22c55e; --tone-chiusa: #6b6a7d; }
+.job-card.tone-tuo { border-left-color: var(--tone-tuo); background: linear-gradient(90deg, #f5c5421a, var(--surface) 55%); }
+.job-card.tone-valuta { border-left-color: var(--tone-valuta); }
+.job-card.tone-agente { border-left-color: var(--tone-agente); }
+.job-card.tone-attesa { border-left-color: var(--tone-attesa); }
+.job-card.tone-esito { border-left-color: var(--tone-esito); background: linear-gradient(90deg, #22c55e1a, var(--surface) 55%); }
+.job-card.tone-chiusa { border-left-color: var(--tone-chiusa); opacity: 0.8; }
+.job-pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; margin-bottom: 8px; color: #0a0a10; background: var(--tone-chiusa); }
+.job-pill.tone-tuo { background: var(--tone-tuo); }
+.job-pill.tone-valuta { background: var(--tone-valuta); }
+.job-pill.tone-agente { background: var(--tone-agente); }
+.job-pill.tone-attesa { background: var(--tone-attesa); color: #fff; }
+.job-pill.tone-esito { background: var(--tone-esito); }
+.job-pill.tone-chiusa { color: #fff; }
+.job-summary-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 10px; }
+.job-stat { font-family: var(--font); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: var(--tap, 44px); padding: 8px 4px; border-radius: 12px; border: 1px solid var(--border); border-top-width: 3px; background: var(--surface); color: var(--text); cursor: pointer; }
+.job-stat .v { font-size: 20px; font-weight: 800; line-height: 1; }
+.job-stat .l { font-size: 11.5px; color: var(--text-dim); text-align: center; line-height: 1.2; }
+.job-stat.tone-tuo { border-top-color: var(--tone-tuo); }
+.job-stat.tone-valuta { border-top-color: var(--tone-valuta); }
+.job-stat.tone-attesa { border-top-color: var(--tone-attesa); }
+.job-stat.tone-esito { border-top-color: var(--tone-esito); }
+.job-legend { margin: 0 0 10px; font-size: 13px; color: var(--text-dim); }
+.job-legend summary { cursor: pointer; color: var(--accent); min-height: 32px; display: flex; align-items: center; }
+.job-legend ul { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 6px; line-height: 1.45; }
+.job-legend p { margin: 4px 0 0; }
+.job-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--tone-chiusa); vertical-align: baseline; }
+.job-dot.tone-tuo { background: var(--tone-tuo); }
+.job-dot.tone-valuta { background: var(--tone-valuta); }
+.job-dot.tone-agente { background: var(--tone-agente); }
+.job-dot.tone-attesa { background: var(--tone-attesa); }
+.job-dot.tone-esito { background: var(--tone-esito); }
 .arch-meta { opacity: 1; color: var(--muted); }
 .arch-month-title { opacity: 1; }
 .arch-actions .btn { min-height: 40px; padding: 8px 12px; }
 .arch-addbox summary { min-height: var(--tap); display: flex; align-items: center; font-weight: 600; }
+/* barra a quattro elenchi: entra in un telefono stretto */
+.job-toolbar { gap: 5px; }
+.job-toolbar .job-filter { padding: 8px 8px; font-size: 12.5px; }
+@media (max-width: 380px) { .job-toolbar .job-filter { padding: 8px 6px; font-size: 12px; } }
