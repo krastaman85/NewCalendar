@@ -16,3 +16,8 @@ Thumbs.db
 # File temporanei di anteprima
 _*.pdf
 _*.html
+
+# Backup e ripristini: contengono dati di minori, mai in git
+*backup*.json
+ripristino*.sql
+__pycache__/

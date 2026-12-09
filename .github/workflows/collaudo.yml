@@ -1,0 +1,80 @@
+# Collaudo a ogni push: app con database simulato, assistente di ripristino,
+# verifica RLS da client anonimo e (solo se configurato) sincronizzazione reale.
+# Nessun dato dei figli entra nei log: i collaudi usano nomi inventati o stampano solo conteggi.
+name: Collaudo
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: collaudo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app-simulata:
+    name: App con database simulato + assistente di ripristino
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installa Playwright e Chromium
+        run: |
+          python -m pip install --disable-pip-version-check playwright
+          python -m playwright install --with-deps chromium
+      - name: tests/collaudo_app_simulato.py
+        run: python tests/collaudo_app_simulato.py
+      - name: tests/collaudo_backup.py
+        run: python tests/collaudo_backup.py
+
+  rls:
+    name: Verifica RLS (client anonimo, solo chiave pubblica)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Solo letture e prove di scrittura che non possono toccare righe; nessun segreto.
+      # Scadenza e revoca dei link: supabase/verifica_rls.sql (amministrazione SQL, con rollback).
+      - name: tests/verifica_rls.py
+        run: python tests/verifica_rls.py
+
+  sincronizzazione:
+    name: Collaudo sincronizzazione (solo con utente di prova)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Il database ammette UN solo account e il collaudo scrive visite e note: per questo
+    # non parte mai con l'account vero. Gira solo se in Settings → Secrets sono presenti
+    # COLLAUDO_EMAIL e COLLAUDO_PASSWORD di un utente di prova (da eliminare dopo l'uso).
+    env:
+      COLLAUDO_EMAIL: ${{ secrets.COLLAUDO_EMAIL }}
+      COLLAUDO_PASSWORD: ${{ secrets.COLLAUDO_PASSWORD }}
+    steps:
+      - name: Controllo prerequisiti
+        id: pre
+        run: |
+          if [ -n "$COLLAUDO_EMAIL" ] && [ -n "$COLLAUDO_PASSWORD" ]; then
+            echo "abilitato=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "abilitato=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Collaudo sincronizzazione saltato::Mancano i segreti COLLAUDO_EMAIL e COLLAUDO_PASSWORD. Voluto: il database ha un solo account e il collaudo scrive dati."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.pre.outputs.abilitato == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.pre.outputs.abilitato == 'true'
+        with:
+          python-version: "3.12"
+      - name: Installa Playwright e Chromium
+        if: steps.pre.outputs.abilitato == 'true'
+        run: |
+          python -m pip install --disable-pip-version-check playwright
+          python -m playwright install --with-deps chromium
+      - name: tests/collaudo_sync.py
+        if: steps.pre.outputs.abilitato == 'true'
+        run: python tests/collaudo_sync.py

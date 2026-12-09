@@ -218,3 +218,4 @@ with sync_playwright() as p:
     browser.close()
 srv.terminate()
 ok = sum(1 for r in results if r[1]); print(f"\n{ok}/{len(results)} controlli superati")
+sys.exit(0 if results and ok == len(results) else 1)  # codice di uscita per la CI
