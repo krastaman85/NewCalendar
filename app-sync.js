@@ -512,6 +512,7 @@
     await sb.auth.signOut();
     queue = { days: {}, notes: {}, settings: 0 }; saveQueue();
     renderAgentRequests([]);
+    renderPratiche([]);
     state = {}; saveState();
     setMsg("Dispositivo scollegato.");
     setState("off");
@@ -546,7 +547,8 @@
   const PRIO = { urgente: "🔴", alta: "🟠", normale: "🔵", bassa: "⚪" };
   async function loadAgentRequests() {
     const box = $("agentInbox");
-    if (!box || !sb || !user) { if (box) box.hidden = true; return; }
+    if (!box || !sb || !user) { if (box) box.hidden = true; renderPratiche([]); return; }
+    loadPratiche();
     const { data, error } = await sb.from("agent_requests")
       .select("id,created_at,kind,priority,title,body,payload,link,due_date,status,expires_at")
       .eq("status", "aperta")
@@ -588,6 +590,112 @@
         acts.appendChild(btn("↗ Apri", "ghost", () => { window.open(r.link, "_blank", "noopener"); }));
       }
       card.appendChild(acts);
+      wrap.appendChild(card);
+    });
+  }
+  // ── pratiche e scadenze (sola lettura) ────────────────────────────────
+  // Raggruppa le richieste dell'agente che NON sono conferme di un giorno
+  // (le conferme riguardano i figli e restano solo nel riquadro sopra).
+  // Pratica = stesso link https; se manca il link, stesso titolo (senza
+  // distinzione tra maiuscole e minuscole). È una scelta di raggruppamento,
+  // non un dato del database. La vista legge soltanto: nessuna scrittura,
+  // nessuna nuova tabella; il testo della risposta (campo `answer`, scritto
+  // da Davide con «Sì/No/Visto/Rispondi») è la prova che la pratica è chiusa.
+  let pratiche = [];
+  let praticheFiltro = "aperte";
+  const STATO_PRAT = { aperta: "Aperta", risposta: "Risposta data", chiusa: "Chiusa", scaduta: "Scaduta" };
+  const nAperte = (n) => `${n} ${n === 1 ? "aperta" : "aperte"}`, nChiuse = (n) => `${n} ${n === 1 ? "chiusa" : "chiuse"}`;
+  function praticaLink(u) { return typeof u === "string" && /^https:\/\//.test(u) ? u : null; }
+  function praticaKey(r) {
+    const l = praticaLink(r.link);
+    if (l) { try { const x = new URL(l); return "l:" + x.origin + x.pathname.replace(/\/+$/, "") + x.search; } catch (_) { return "l:" + l; } }
+    return "t:" + String(r.title || "").trim().toLowerCase().replace(/\s+/g, " ");
+  }
+  function groupPratiche(rows, filtro, oggi) {
+    const map = new Map();
+    rows.forEach(r => {
+      const k = praticaKey(r);
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(r);
+    });
+    const rank = { urgente: 0, alta: 1, normale: 2, bassa: 3 };
+    const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+    const groups = [];
+    map.forEach(items => {
+      const aperte = items.filter(r => r.status === "aperta");
+      const chiuse = items.filter(r => r.status !== "aperta");
+      const shown = filtro === "aperte" ? aperte : chiuse;
+      if (!shown.length) return;
+      shown.sort((a, b) => cmp(a.due_date || "9999", b.due_date || "9999") || cmp(b.created_at, a.created_at));
+      const latest = items.slice().sort((a, b) => cmp(b.created_at, a.created_at))[0];
+      const due = aperte.map(r => r.due_date).filter(Boolean).sort()[0] || null;
+      const lastAnswer = chiuse.map(r => r.answered_at || r.created_at).sort().pop() || "";
+      groups.push({ title: latest.title, link: praticaLink(latest.link), shown, nAperte: aperte.length, nChiuse: chiuse.length, due, lastAnswer,
+        prio: aperte.length ? Math.min(...aperte.map(r => rank[r.priority] ?? 2)) : 9, overdue: !!due && due < oggi });
+    });
+    groups.sort(filtro === "aperte"
+      ? (a, b) => cmp(a.due || "9999", b.due || "9999") || (a.prio - b.prio)
+      : (a, b) => cmp(b.lastAnswer, a.lastAnswer));
+    return groups;
+  }
+  async function loadPratiche() {
+    if (!sb || !user) { renderPratiche([]); return; }
+    const { data, error } = await sb.from("agent_requests")
+      .select("id,created_at,kind,priority,title,link,due_date,status,answer,answered_at")
+      .neq("kind", "conferma_giorno")
+      .order("created_at", { ascending: false })
+      .limit(300);
+    if (error) return; // rete assente o tabella non disponibile: resta l'ultimo elenco, nessun disturbo
+    renderPratiche(data || []);
+  }
+  function renderPratiche(rows) {
+    pratiche = rows;
+    const box = $("pratiche"), wrap = $("pratList");
+    if (!box || !wrap) return;
+    box.hidden = !rows.length;
+    wrap.textContent = "";
+    const n = new Date();
+    const oggi = isoDate(n.getFullYear(), n.getMonth(), n.getDate());
+    const nAp = rows.filter(r => r.status === "aperta").length;
+    $("pratCount").textContent = rows.length ? `(${nAperte(nAp)}, ${nChiuse(rows.length - nAp)})` : "";
+    document.querySelectorAll("[data-prat]").forEach(b => {
+      const on = b.dataset.prat === praticheFiltro;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    const groups = groupPratiche(rows, praticheFiltro, oggi);
+    if (!groups.length) {
+      wrap.appendChild(el("div", "hint", praticheFiltro === "aperte" ? "Nessuna pratica aperta." : "Nessuna pratica chiusa."));
+      return;
+    }
+    const linkEl = (href, text) => {
+      const a = el("a", "prat-link", text);
+      a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
+      return a;
+    };
+    groups.forEach(g => {
+      const card = el("div", "agent-card prat-card" + (g.overdue ? " prat-late" : ""));
+      card.appendChild(el("div", "agent-head", g.title));
+      const meta = [`${nAperte(g.nAperte)} · ${nChiuse(g.nChiuse)}`];
+      if (g.due) meta.push((g.overdue ? "⚠ scaduta il " : "scadenza ") + swissDate(g.due));
+      card.appendChild(el("div", "hist-meta", meta.join(" · ")));
+      if (g.link) card.appendChild(linkEl(g.link, "↗ Apri il link della pratica"));
+      g.shown.forEach(r => {
+        const row = el("div", "prat-row");
+        const late = r.status === "aperta" && r.due_date && r.due_date < oggi;
+        const parts = [`${PRIO[r.priority] || ""} ${STATO_PRAT[r.status] || r.status}`];
+        if (r.due_date) parts.push((late ? "⚠ scadenza " : "scadenza ") + swissDate(r.due_date));
+        parts.push("ricevuta " + swissDateTime(r.created_at));
+        row.appendChild(el("div", "prat-state", parts.join(" · ")));
+        if (r.title !== g.title) row.appendChild(el("div", "agent-body", r.title));
+        if (r.status !== "aperta") {
+          const when = r.answered_at ? " (" + swissDateTime(r.answered_at) + ")" : "";
+          row.appendChild(el("div", "prat-proof", r.answer ? `Prova: «${r.answer}»${when}` : "Nessun testo di risposta registrato" + when));
+        }
+        const l = praticaLink(r.link);
+        if (l && l !== g.link) row.appendChild(linkEl(l, "↗ Link"));
+        card.appendChild(row);
+      });
       wrap.appendChild(card);
     });
   }
@@ -707,6 +815,7 @@
     on("syncNow", () => { setMsg(""); sync(); });
     on("historyBtn", () => { const box = $("historyBox"); box.hidden = !box.hidden; if (!box.hidden) showHistory(); });
     on("shareCreate", createShareLink);
+    document.querySelectorAll("[data-prat]").forEach(b => b.addEventListener("click", () => { praticheFiltro = b.dataset.prat; renderPratiche(pratiche); }));
     on("agentLogBtn", () => { const box = $("agentLogBox"); box.hidden = !box.hidden; if (!box.hidden) showAgentLog(); });
     on("shareToggle", () => { const box = $("shareBox"); box.hidden = !box.hidden; if (!box.hidden) renderShareLinks(); });
     const badge = $("syncBadge");

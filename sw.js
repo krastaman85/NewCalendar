@@ -1,6 +1,6 @@
 // Service worker con cache shell dell'app e fallback offline.
-const APP_CACHE = "diritti-visita-app-shell-v20";
-const RUNTIME_CACHE = "diritti-visita-runtime-v20";
+const APP_CACHE = "diritti-visita-app-shell-v21";
+const RUNTIME_CACHE = "diritti-visita-runtime-v21";
 const APP_SHELL = [
   "./",
   "./index.html",

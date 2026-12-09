@@ -53,6 +53,16 @@
       <div id="agentList" class="agent-list"></div>
     </section>
 
+    <details class="pratiche" id="pratiche" hidden>
+      <summary>📂 Pratiche e scadenze <span class="agent-count" id="pratCount"></span></summary>
+      <div class="hint">Richieste dell'agente che non sono conferme di un giorno, raggruppate per pratica (stesso link, oppure stesso titolo). Sola lettura: il testo della risposta è la prova.</div>
+      <div class="prat-filters" role="group" aria-label="Filtro delle pratiche">
+        <button class="prat-filter on" type="button" data-prat="aperte" aria-pressed="true">Aperte</button>
+        <button class="prat-filter" type="button" data-prat="chiuse" aria-pressed="false">Chiuse</button>
+      </div>
+      <div id="pratList" class="agent-list"></div>
+    </details>
+
     <div class="reminder" id="reminderBar" role="status" hidden>
       <span id="reminderText"></span>
       <div class="reminder-actions">

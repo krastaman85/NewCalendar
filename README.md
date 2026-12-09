@@ -42,6 +42,10 @@ lo stesso calendario. Nessuna analisi, nessun tracciamento.
 
 Scheda **Lavoro**: offerte trovate e valutate dall'agente del mattino (tabella `job_offers`), con punteggio di pertinenza 0-100, parole chiave dell'annuncio e requisiti mancanti. Elenchi (stessa logica del registro Google Sheets, dal 03.12.2026): *Da fare*, *In attesa*, *Esiti*, *Archivio*, con riepilogo a quattro contatori (Tocca a te, Da valutare, In attesa, Risposte e colloqui) e colori uguali al registro; legenda nella scheda. Azioni: Candidati, Più tardi, Scarta (con motivo), Segna inviata, Risposta, Colloquio, Offerta, Rifiutata, Nota. L'app non crea né cancella offerte e non invia nulla: l'invio resta di Davide (dd85@bluewin.ch o portale), oppure lo esegue l'agente sul portale dopo il suo ok con «🚀 Invia tu». Ogni cambio di stato è registrato in `job_events`. Schema in `supabase/lavoro.sql`. Collaudo: `python3 tests/collaudo_app_simulato.py` (controlli «Lavoro: …»).
 
+## Pratiche e scadenze
+
+Nel riquadro «📂 Pratiche e scadenze» (sotto «Richieste dell'agente», si apre con un tocco) compaiono le richieste dell'agente che **non** sono conferme di un giorno, raggruppate per pratica: stesso link, oppure stesso titolo se manca il link. Ogni pratica mostra scadenza (in rosso se superata), stato, priorità, link e, per le richieste chiuse, il testo della tua risposta come prova. Filtri «Aperte» e «Chiuse». È in sola lettura: si risponde dal riquadro «Richieste dell'agente» come prima. Non usa tabelle nuove e non legge il testo né i dati allegati delle richieste.
+
 ## Struttura dei file
 
 | File | Ruolo |
@@ -57,7 +61,13 @@ Scheda **Lavoro**: offerte trovate e valutate dall'agente del mattino (tabella `
 | `tools/genera-moduli.cjs` | Genera i moduli PDF da riga di comando (usato dall'attività mensile) |
 | `.github/workflows/database-attivo.yml` | Ping due volte a settimana per tenere attivo il database |
 | `tests/collaudo_sync.py` | Collaudo end-to-end sul database reale (utente di prova) |
-| `tests/collaudo_app_simulato.py` | Collaudo dell'app con database simulato (42 controlli) |
+| `tests/collaudo_app_simulato.py` | Collaudo dell'app con database simulato (88 controlli) |
+| `tests/verifica_rls.py` | Verifica che un client anonimo non acceda ai dati (solo chiave pubblica) |
+| `tests/collaudo_backup.py` | Collaudo dell'assistente di ripristino con dati inventati |
+| `supabase/verifica_rls.sql` | RLS, privilegi e scadenza/revoca dei link, con rollback (amministrazione SQL) |
+| `tools/backup_sql.py` | Verifica un backup mensile e ne ricava lo SQL di ripristino (solo locale) |
+| `docs/ripristino-backup.md` | Procedura di ripristino dal backup mensile su Drive |
+| `.github/workflows/collaudo.yml` | Collaudi a ogni push |
 | `app-events.js` | Delega degli eventi dei pulsanti |
 | `app-bootstrap.js` | Caricamento moduli non critici |
 | `app-pdf.js` | Caricamento on-demand di `pdf-lib` |
@@ -68,6 +78,17 @@ Scheda **Lavoro**: offerte trovate e valutate dall'agente del mattino (tabella `
 
 > `node_modules/` e gli artefatti di audit (`lighthouse-report.json`, `lhr-next.json`)
 > non fanno parte dell'app: sono ignorati da git e non vanno pubblicati.
+
+## Collaudi
+
+A ogni push parte il workflow `Collaudo` (GitHub Actions): app con database simulato, assistente di ripristino e verifica RLS da client anonimo. Il collaudo di sincronizzazione parte solo se in Settings → Secrets ci sono `COLLAUDO_EMAIL` e `COLLAUDO_PASSWORD` di un utente di prova (il database ammette un solo account e il collaudo scrive dati: non usare l'account vero). In locale:
+
+```bash
+python3 -m pip install playwright && python3 -m playwright install chromium
+python3 tests/collaudo_app_simulato.py
+python3 tests/collaudo_backup.py
+python3 tests/verifica_rls.py        # solo letture con la chiave pubblica
+```
 
 ## Uso rapido
 
